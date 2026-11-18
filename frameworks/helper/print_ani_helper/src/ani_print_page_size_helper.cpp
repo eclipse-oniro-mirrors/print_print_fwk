@@ -56,7 +56,7 @@ ani_object AniPrintPageSizeHelper::CreatePageSize(ani_env *env, const PrintPageS
 {
     PRINT_HILOGI("enter CreatePageSize");
     ani_object obj = CreateObject(env, nullptr, CLASS_NAME);
-
+    PRINT_CHECK_NULL_AND_RETURN_WITH_FUNC(obj, nullptr);
     SetStringProperty(env, obj, ID_STR, pageSize.GetId());
     SetStringProperty(env, obj, NAME_STR, pageSize.GetName());
     SetIntProperty(env, obj, WIDTH_STR, static_cast<int32_t>(pageSize.GetWidth()));

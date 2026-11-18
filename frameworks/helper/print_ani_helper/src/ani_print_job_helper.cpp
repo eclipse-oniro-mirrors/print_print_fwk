@@ -22,6 +22,7 @@
 #include "ani_print_margin_helper.h"
 #include "ani_print_preview_attribute_helper.h"
 #include "print_log.h"
+#include "print_constant.h"
 
 namespace {
 const char* FD_LIST_STR = "fdList";
@@ -135,6 +136,7 @@ ani_object AniPrintJobHelper::CreatePrintJob(ani_env *env, const PrintJob& print
 {
     PRINT_HILOGI("enter CreatePrintJob");
     ani_object obj = CreateObject(env, nullptr, CLASS_NAME);
+    PRINT_CHECK_NULL_AND_RETURN_WITH_FUNC(obj, nullptr);
     std::vector<uint32_t> fdList;
     printJob.GetFdList(fdList);
     SetIntArrayProperty(env, obj, FD_LIST_STR, std::vector<int32_t>(fdList.begin(), fdList.end()));

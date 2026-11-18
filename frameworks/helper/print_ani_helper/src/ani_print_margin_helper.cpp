@@ -56,6 +56,7 @@ ani_object AniPrintMarginHelper::CreatePrintMargin(ani_env *env, const PrintMarg
     static const char *className = "@ohos.print.print.PrintMarginImp";
 
     ani_object obj = CreateObject(env, nullptr, className);
+    PRINT_CHECK_NULL_AND_RETURN_WITH_FUNC(obj, nullptr);
     if (margin.HasTop()) {
         SetIntProperty(env, obj, TOP_STR, static_cast<int32_t>(margin.GetTop()));
     }
