@@ -18,6 +18,7 @@
 #include "print_object_ani_util.h"
 #include "ani_print_margin_helper.h"
 #include "print_log.h"
+#include "print_constant.h"
 
 namespace {
 const char* TOP_STR = "top";

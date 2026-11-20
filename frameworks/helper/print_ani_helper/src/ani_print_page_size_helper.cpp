@@ -18,6 +18,7 @@
 #include "print_object_ani_util.h"
 #include "ani_print_page_size_helper.h"
 #include "print_log.h"
+#include "print_constant.h"
 
 namespace {
 const char* ID_STR = "id";

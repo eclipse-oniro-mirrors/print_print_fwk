@@ -535,8 +535,7 @@ bool UpdatePageSizeCapability(
         PRINT_HILOGW("supportedPageSizes is null");
         return false;
     }
-    CHECK_VALUE_IN_RANGE(capability->supportedPageSizesCount, 0,
-        MAX_ARRAY_COUNT, false);
+    CHECK_VALUE_IN_RANGE(capability->supportedPageSizesCount, 0, MAX_ARRAY_COUNT, false);
     std::string defaultPageId;
     if (defaultValue != nullptr && defaultValue->defaultPageSizeId != nullptr) {
         defaultPageId = defaultValue->defaultPageSizeId;
