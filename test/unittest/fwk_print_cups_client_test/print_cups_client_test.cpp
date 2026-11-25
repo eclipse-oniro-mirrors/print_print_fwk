@@ -2068,11 +2068,11 @@ HWTEST_F(PrintCupsClientTest, DeviceCb_WhenVendorDevice_ShouldAdd, TestSize.Leve
 
 /**
  * @tc.name: PrintCupsClientTest_0089
- * @tc.desc: DeviceCb_ShouldNotAddPrinterInfo_WhenPrinterMakeIsUnknown
+ * @tc.desc: DeviceCb_ShouldAddPrinterInfo_WhenPrinterMakeIsUnknown
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(PrintCupsClientTest, DeviceCb_WhenUnknownMake_ShouldIgnore, TestSize.Level1)
+HWTEST_F(PrintCupsClientTest, DeviceCb_WhenUnknownMake_ShouldAdd, TestSize.Level1)
 {
     // Arrange
     std::string deviceUri = "usb://printer";
@@ -2102,9 +2102,9 @@ HWTEST_F(PrintCupsClientTest, DeviceCb_WhenUnknownMake_ShouldIgnore, TestSize.Le
         userData);
     // Assert
     auto usbPrinters = GetUsbPrinters();
-    EXPECT_EQ(usbPrinters.size(), 0);
+    EXPECT_EQ(usbPrinters.size(), 1);
     auto backendPrinters = GetBackendPrinters();
-    EXPECT_EQ(backendPrinters.size(), 0);
+    EXPECT_EQ(backendPrinters.size(), 1);
 }
 
 /**
