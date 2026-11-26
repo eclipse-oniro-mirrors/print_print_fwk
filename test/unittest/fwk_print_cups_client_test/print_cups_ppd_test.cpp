@@ -904,6 +904,48 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_AllOptions_PopulatesMaps, TestSize.
     RemoveTempFile(ppdPath);
 }
 
+HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_LowercaseRgb_MapsToColor, TestSize.Level1)
+{
+    std::string content = "*PPD-Adobe: \"4.3\"\n"
+        "*FileVersion: \"1.0\"\n"
+        "*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n"
+        "*Manufacturer: \"Test\"\n"
+        "*ModelName: \"Test Printer\"\n"
+        "*NickName: \"Test Printer\"\n"
+        "*ColorDevice: True\n"
+        "*DefaultColor: Color\n"
+        "*OpenUI ColorModel: PickOne\n"
+        "*DefaultColorModel: rgb\n"
+        "*ColorModel rgb/Color: \"<<cupsColorModel 1>>setpagedevice\"\n"
+        "*ColorModel Gray/Grayscale: \"<<cupsColorModel 0>>setpagedevice\"\n"
+        "*CloseUI: ColorModel\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+
+    Json::Value optionMap;
+    Json::Value textMap;
+    PpdAdapter::BuildOptionMaps(ppd, optionMap, textMap);
+
+    ASSERT_TRUE(optionMap.isMember("defaultColorMode"));
+    const Json::Value &choices = optionMap["defaultColorMode"]["choices"];
+    EXPECT_EQ(choices["color"].asString(), "rgb");
+    EXPECT_EQ(choices["rgb"].asString(), "rgb");
+    EXPECT_EQ(choices["monochrome"].asString(), "Gray");
+    EXPECT_EQ(textMap["ColorModel"]["default"]["1"].asString(), "Color");
+    EXPECT_EQ(textMap["ColorModel"]["default"]["0"].asString(), "Grayscale");
+    std::string optName;
+    std::string choiceName;
+    EXPECT_TRUE(ConvertOptionAndChoiceNameToPpd(ppd, PRINT_PARAM_TYPE_COLOR_MODE,
+        CUPS_PRINT_COLOR_MODE_COLOR, optName, choiceName));
+    EXPECT_EQ(optName, "ColorModel");
+    EXPECT_EQ(choiceName, "rgb");
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
 HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_NoDuplexOption_SkipsMissingOptions, TestSize.Level1)
 {
     std::string content = "*PPD-Adobe: \"4.3\"\n"
