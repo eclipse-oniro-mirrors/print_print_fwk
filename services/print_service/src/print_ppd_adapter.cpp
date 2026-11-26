@@ -17,6 +17,7 @@
 #include "print_constant.h"
 #include "print_log.h"
 #include "print_page_size.h"
+#include "print_util.h"
 #include <set>
 
 namespace OHOS::Print {
@@ -119,7 +120,6 @@ static const StdStringMultiMap MMAP_CUPS_CHOICE_COLOR_MODEL = {
     {CUPS_PRINT_COLOR_MODE_MONOCHROME, "Mono"},
     {CUPS_PRINT_COLOR_MODE_MONOCHROME, "Monochrome"},
     {CUPS_PRINT_COLOR_MODE_COLOR, "RGB"},
-    {CUPS_PRINT_COLOR_MODE_COLOR, "rgb"},
     {CUPS_PRINT_COLOR_MODE_COLOR, "CMYK"},
     {CUPS_PRINT_COLOR_MODE_COLOR, "Color"},
 };
@@ -327,7 +327,8 @@ void PpdAdapter::BuildEntries(const ResolveContext &ctx, EntryResult &result)
             ppdKey = opt->choices[i].choice;
             textKey = opt->choices[i].choice;
         } else {
-            auto revIt = ctx.reverseChoiceMap->find(opt->choices[i].choice);
+            std::string normalizedChoice = PrintUtil::ToUpper(opt->choices[i].choice);
+            auto revIt = ctx.reverseChoiceMap->find(normalizedChoice);
             if (revIt == ctx.reverseChoiceMap->end()) {
                 continue;
             }
@@ -421,8 +422,8 @@ void PpdAdapter::ProcessOptionEntry(ppd_file_t *ppd, const std::string &pwgType,
         enumMap = enumMapIt->second;
     }
     std::map<std::string, std::string> reverseChoiceMap;
-    for (const auto &entry : *choiceMmap) {
-        reverseChoiceMap[entry.second] = entry.first;
+    for (const auto &[pwgValue, choice] : *choiceMmap) {
+        reverseChoiceMap[PrintUtil::ToUpper(choice)] = pwgValue;
     }
     ResolveContext ctx = {ppd, opt, resolver, &reverseChoiceMap, enumMap, language};
     EntryResult result;
