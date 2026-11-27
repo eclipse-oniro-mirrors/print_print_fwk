@@ -299,7 +299,8 @@ bool PpdAdapter::FindCacheEntry(ppd_file_t *ppd, ResolverType resolver,
 // matching the application-side pageSize.name key for standard and custom sizes alike
 // CACHE_SOURCES: take PWG key from cache->sources, use PPD choice name as textMap key
 // STANDALONE: use PPD choice name for both key and value (identity mapping)
-// STANDARD: reverse-lookup PWG value from reverseChoiceMap as key, convert to int enum via enumMap as textMap key
+// STANDARD: reverse-lookup PWG value as key and convert to int enum as textMap key;
+// unmapped MediaType choices retain the raw PPD choice as both keys
 void PpdAdapter::BuildEntries(const ResolveContext &ctx, EntryResult &result)
 {
     ppd_file_t *ppd = ctx.ppd;
@@ -330,12 +331,17 @@ void PpdAdapter::BuildEntries(const ResolveContext &ctx, EntryResult &result)
             std::string normalizedChoice = PrintUtil::ToUpper(opt->choices[i].choice);
             auto revIt = ctx.reverseChoiceMap->find(normalizedChoice);
             if (revIt == ctx.reverseChoiceMap->end()) {
-                continue;
-            }
-            ppdKey = revIt->second;
-            textKey = ResolveTextKey(ppdKey, ctx.enumMap);
-            if (textKey.empty()) {
-                continue;
+                if (ctx.opt->keyword != PPD_OPT_NAME_MEDIA_TYPE) {
+                    continue;
+                }
+                ppdKey = opt->choices[i].choice;
+                textKey = ppdKey;
+            } else {
+                ppdKey = revIt->second;
+                textKey = ResolveTextKey(ppdKey, ctx.enumMap);
+                if (textKey.empty()) {
+                    continue;
+                }
             }
         }
         result.ppdChoices[ppdKey] = opt->choices[i].choice;
