@@ -943,6 +943,11 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
             return;
         }
     }
+    // D5 (review F-001): the capability JSON also carries PPD-derived strings that
+    // bypass the print_cups_ppd.cpp exits -- notably custom page-size display names built
+    // from sizeChoice->text (libcups 80-byte-truncated field). Sanitize this exit too so
+    // the persisted printer/capability JSON is always valid UTF-8.
+    PrintJsonUtil::SanitizeUtf8(capsJson, "capability-json");
 }
 
 void PrintSystemData::ConvertVendorAbilityToJson(PrinterCapability &printerCapability, Json::Value &capsJson)

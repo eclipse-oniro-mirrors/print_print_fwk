@@ -314,9 +314,9 @@ void GetAdvanceOptionsFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
     }
     // D5: PPD-sourced text may carry cups 80-byte truncated UTF-8 tails; sanitize at
     // each serialization exit before writing (values only; shape untouched).
-    PrintJsonUtil::SanitizeUtf8(advanceOptJs);
+    PrintJsonUtil::SanitizeUtf8(advanceOptJs, "advanceOptions");
     printerCaps.SetPrinterAttrNameAndValue("advanceOptions", PrintJsonUtil::WriteString(advanceOptJs).c_str());
-    PrintJsonUtil::SanitizeUtf8(advanceDefaultJs);
+    PrintJsonUtil::SanitizeUtf8(advanceDefaultJs, "advanceDefault");
     printerCaps.SetPrinterAttrNameAndValue("advanceDefault", PrintJsonUtil::WriteString(advanceDefaultJs).c_str());
 }
 
@@ -379,7 +379,7 @@ void ParsePageSizeAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printerC
     mediaSizeMap["default"] = mediaSizeMapDefaultLanguage;
     mediaSizeMap["zh_CN"] = mediaSizeMapCNLanguage;
     printerCaps.SetSupportedPageSize(supportedPageSizes);
-    PrintJsonUtil::SanitizeUtf8(mediaSizeMap);   // D5 exit sanitize
+    PrintJsonUtil::SanitizeUtf8(mediaSizeMap, "mediaSizeMap");   // D5 exit sanitize
     printerCaps.SetPrinterAttrNameAndValue("mediaSizeMap", PrintJsonUtil::WriteString(mediaSizeMap).c_str());
     FindDefaultPageSize(ppdCache, sizeOption, printerCaps);
 }
@@ -462,7 +462,7 @@ void ApplyMediaTypeAttributes(PrinterCapability &printerCaps,
     // D5 exit sanitize (local copies: params are const refs; jsonArrayOld is pwg-only
     // but passes through the same guard for uniformity)
     Json::Value sanitizedArray = jsonArray;
-    PrintJsonUtil::SanitizeUtf8(sanitizedArray);
+    PrintJsonUtil::SanitizeUtf8(sanitizedArray, "mediaTypeMap");
     printerCaps.SetPrinterAttrNameAndValue("mediaTypeMap", PrintJsonUtil::WriteString(sanitizedArray).c_str());
     // compatible with Spooler USB
     printerCaps.SetPrinterAttrNameAndValue("media-type-supported",
@@ -586,7 +586,7 @@ void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
     Json::Value cupsOptionsJson = printerCaps.GetPrinterAttrGroupJson();
     options["cupsOptions"] = cupsOptionsJson;
 
-    PrintJsonUtil::SanitizeUtf8(options);   // D5: catch-all (make/manufacturer/nickname etc.)
+    PrintJsonUtil::SanitizeUtf8(options, "setOption");   // D5: catch-all (make/manufacturer/nickname etc.)
     std::string optionStr = PrintJsonUtil::WriteString(options);
     PRINT_HILOGD("SetOption: %{public}s", optionStr.c_str());
     printerCaps.SetOption(optionStr);
@@ -741,7 +741,7 @@ Json::Value BuildPpdAvailableLanguages(ppd_file_t *ppd)
 // One advanceOptions entry for the queried language, mirroring phone-side
 // GetAdvanceOptJsSingleJSFromOption exactly (Custom choice with a custom option is
 // skipped wholesale; no customParam fields, no vendor rule on this tree). Language
-// layer always written with per-token fallback (D1); anyHit reports real translations.
+// layer always written with "" placeholder on miss (D6); anyHit reports real translations.
 static void GetLocalizedAdvanceOptJsSingle(const PpdLocale &ctx, ppd_option_t *opt,
     Json::Value &entry, bool &anyHit)
 {
@@ -784,7 +784,7 @@ static void GetLocalizedAdvanceOptJsSingle(const PpdLocale &ctx, ppd_option_t *o
 // advanceOptions for the queried language: content set, exclusion rules, entry shape
 // and max-count guard mirror GetAdvanceOptionsFromPPD (pre-populated capability)
 // exactly - baseOptionStr excluded, PickMany skipped, vendor+custom entry skipped;
-// the always-written language layer (miss falls back) is the only supplement.
+// the always-written language layer (miss -> "" placeholder, D6) is the only supplement.
 static void BuildLocalizedAdvanceOptions(const PpdLocale &ctx,
     Json::Value &advanceOptJs, bool &hasTranslation)
 {
@@ -851,7 +851,7 @@ static void BuildLocalizedMediaSizeMap(const PpdLocale &ctx,
 // mediaTypeMap for the queried language. Mirrors pre-populated ParseMediaTypeAttributes
 // incl. its fail-fast rule (D3): a malformed cache entry drops the WHOLE map (key then
 // absent from the response, same shape as capability). Language layer always written
-// with per-token fallback (D1).
+// with per-token "" placeholder on miss (D6, supersedes D1 fallback).
 static void BuildLocalizedMediaTypeMap(const PpdLocale &ctx,
     Json::Value &mediaTypeMap, bool &hasTranslation)
 {
@@ -910,7 +910,7 @@ static int32_t BuildLocalizedResultJson(const std::string &language,
     }
     // D5: sanitize UTF-8 before serialization (cups may hard-truncate multi-byte
     // PPD text at the 80-byte field boundary, leaving a dangling sequence).
-    PrintJsonUtil::SanitizeUtf8(rootJs);
+    PrintJsonUtil::SanitizeUtf8(rootJs, "query-result");
     resultJson = PrintJsonUtil::WriteStringUTF8(rootJs);
     return E_PRINT_NONE;
 }
