@@ -158,15 +158,17 @@ static const char *GetLocalizedText(const PpdLocale &ctx, const char *keyword, c
     return locattr->text;
 }
 
-// Legacy capability-path helper, kept byte-identical to upstream semantics:
-// an attribute declared with empty translation text is returned as-is (not a
-// miss). Query-path miss semantics (empty text = no translation) live only in
-// GetLocalizedText.
-const char *GetCNFromPpdAttr(ppd_file_t *ppd, const char *keyword, const char* choice, const char* defaultText)
+// Capability zh-layer lookup (D6, 2026-11-27 ruling): a miss (localized attribute absent
+// OR inline text empty) yields "" so the app can tell "no inline translation for this
+// token" from a real one, and fall back to built-in strings (standard dimensions) or
+// the default layer (non-standard). Pre-D6 the absent case returned the caller's
+// default text, indistinguishable from a translation; empty-text-as-is legacy nuance
+// converges into the same "" placeholder.
+const char *GetCNFromPpdAttr(ppd_file_t *ppd, const char *keyword, const char* choice)
 {
     ppd_attr_t *locattrCN = _ppdLocalizedAttr(ppd, keyword, choice, "zh_CN");
-    if (!locattrCN) {
-        return defaultText;
+    if (locattrCN == nullptr || locattrCN->text[0] == '\0') {
+        return "";
     }
 
     return locattrCN->text;
@@ -249,13 +251,12 @@ void GetAdvanceOptJsSingleJSFromOption(ppd_file_t *ppd, ppd_option_t *opt, Json:
             }
         }
         advanceChoiceJsDefaultLanguage[choices[k].choice] = choices[k].text;
-        advanceChoiceJsCNLanguage[choices[k].choice] = GetCNFromPpdAttr(ppd, opt->keyword, choices[k].choice,
-            choices[k].text);
+        advanceChoiceJsCNLanguage[choices[k].choice] = GetCNFromPpdAttr(ppd, opt->keyword, choices[k].choice);
     }
     advanceChoiceJs["default"] = advanceChoiceJsDefaultLanguage;
     advanceChoiceJs["zh_CN"] = advanceChoiceJsCNLanguage;
     advanceOptionTextJs["default"] = opt->text;
-    advanceOptionTextJs["zh_CN"] = GetCNFromPpdAttr(ppd, "Translation", opt->keyword, opt->text);
+    advanceOptionTextJs["zh_CN"] = GetCNFromPpdAttr(ppd, "Translation", opt->keyword);
     advanceOptJsSingle["choice"] = advanceChoiceJs;
     advanceOptJsSingle["keyword"] = opt->keyword;
     advanceOptJsSingle["optionText"] = advanceOptionTextJs;
@@ -292,7 +293,11 @@ void GetAdvanceOptionsFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
         }
         advanceOptJs.append(advanceOptJsSingle);
     }
+    // D5: PPD-sourced text may carry cups 80-byte truncated UTF-8 tails; sanitize at
+    // each serialization exit before writing (values only; shape untouched).
+    PrintJsonUtil::SanitizeUtf8(advanceOptJs);
     printerCaps.SetPrinterAttrNameAndValue("advanceOptions", PrintJsonUtil::WriteString(advanceOptJs).c_str());
+    PrintJsonUtil::SanitizeUtf8(advanceDefaultJs);
     printerCaps.SetPrinterAttrNameAndValue("advanceDefault", PrintJsonUtil::WriteString(advanceDefaultJs).c_str());
 }
 
@@ -367,11 +372,12 @@ void ParsePageSizeAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printerC
 
         mediaSizeMapDefaultLanguage[pwgSize.map.pwg] = sizeChoice->text;
         mediaSizeMapCNLanguage[pwgSize.map.pwg] = GetCNFromPpdAttr(ppd, "PageSize",
-            sizeChoice->choice, sizeChoice->text);
+            sizeChoice->choice);
     }
     mediaSizeMap["default"] = mediaSizeMapDefaultLanguage;
     mediaSizeMap["zh_CN"] = mediaSizeMapCNLanguage;
     printerCaps.SetSupportedPageSize(supportedPageSizes);
+    PrintJsonUtil::SanitizeUtf8(mediaSizeMap);   // D5 exit sanitize
     printerCaps.SetPrinterAttrNameAndValue("mediaSizeMap", PrintJsonUtil::WriteString(mediaSizeMap).c_str());
     FindDefaultPageSize(ppdCache, sizeOption, printerCaps);
 }
@@ -436,7 +442,7 @@ bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption, _ppd_cache_
         }
         jsonArrayDefaultLanguage[ppdCache->types[i].pwg] = typeChoice->text;
         jsonArrayCNLanguage[ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
-            typeChoice->choice, typeChoice->text);
+            typeChoice->choice);
         // compatible with Spooler USB
         jsonArrayOld.append(ppdCache->types[i].pwg);
         supportedMediaTypeList.emplace_back(std::string(ppdCache->types[i].pwg));
@@ -451,7 +457,11 @@ void ApplyMediaTypeAttributes(PrinterCapability &printerCaps,
     if (supportedMediaTypeList.empty()) {
         return;
     }
-    printerCaps.SetPrinterAttrNameAndValue("mediaTypeMap", PrintJsonUtil::WriteString(jsonArray).c_str());
+    // D5 exit sanitize (local copies: params are const refs; jsonArrayOld is pwg-only
+    // but passes through the same guard for uniformity)
+    Json::Value sanitizedArray = jsonArray;
+    PrintJsonUtil::SanitizeUtf8(sanitizedArray);
+    printerCaps.SetPrinterAttrNameAndValue("mediaTypeMap", PrintJsonUtil::WriteString(sanitizedArray).c_str());
     // compatible with Spooler USB
     printerCaps.SetPrinterAttrNameAndValue("media-type-supported",
         PrintJsonUtil::WriteString(jsonArrayOld).c_str());
@@ -616,8 +626,26 @@ void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
     Json::Value ppdOptionMap;
     Json::Value ppdOptionTextMap;
     PpdAdapter::BuildOptionMaps(ppd, ppdOptionMap, ppdOptionTextMap);
+    // D6: pre-populated textMap zh layer becomes always-written with "" placeholder for
+    // miss tokens (adapter emits hit tokens only), mirroring the query-channel textMap shape.
+    for (const auto &keyword : ppdOptionTextMap.getMemberNames()) {
+        Json::Value &entry = ppdOptionTextMap[keyword];
+        if (!entry.isMember("default")) {
+            continue;
+        }
+        Json::Value zhLayer = entry.isMember("zh_CN") ?
+            entry["zh_CN"] : Json::Value(Json::objectValue);
+        for (const auto &token : entry["default"].getMemberNames()) {
+            if (!zhLayer.isMember(token)) {
+                zhLayer[token] = Json::Value("");
+            }
+        }
+        entry["zh_CN"] = zhLayer;
+    }
     if (!ppdOptionMap.empty()) {
         options["ppdDriverType"] = "ppd";
+        PrintJsonUtil::SanitizeUtf8(ppdOptionMap);     // D5 exit sanitize (before stringify)
+        PrintJsonUtil::SanitizeUtf8(ppdOptionTextMap);
         options["ppdOptionMap"] = PrintJsonUtil::WriteString(ppdOptionMap);
         options["ppdOptionTextMap"] = PrintJsonUtil::WriteString(ppdOptionTextMap);
     }
@@ -625,6 +653,7 @@ void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
     options["ppdAvailableLanguages"] = BuildPpdAvailableLanguages(ppd);
     options["cupsOptions"] = printerCaps.GetPrinterAttrGroupJson();
     ParseCustomPageSizeFromPpd(ppd, options);
+    PrintJsonUtil::SanitizeUtf8(options);   // D5: catch-all (make/manufacturer/nickname etc.)
     std::string optionStr = PrintJsonUtil::WriteString(options);
     PRINT_HILOGD("SetOption: %{public}s", optionStr.c_str());
     printerCaps.SetOption(optionStr);
@@ -818,8 +847,11 @@ static void GetLocalizedAdvanceOptJsSingle(const PpdLocale &ctx, ppd_option_t *o
         }
         defaultChoices[choices[k].choice] = choices[k].text;
         bool found = false;
-        langChoices[choices[k].choice] = GetLocalizedText(ctx, opt->keyword,
+        const char *locText = GetLocalizedText(ctx, opt->keyword,
             choices[k].choice, choices[k].text, found);
+        // D6: miss token -> "" (not the default text) so the app can distinguish
+        // an inline translation from a fallback; default layer already carries the text.
+        langChoices[choices[k].choice] = found ? Json::Value(locText) : Json::Value("");
         if (found) {
             anyHit = true;
         }
@@ -828,8 +860,9 @@ static void GetLocalizedAdvanceOptJsSingle(const PpdLocale &ctx, ppd_option_t *o
     entry["choice"][ctx.language] = langChoices;
     entry["optionText"]["default"] = opt->text;
     bool foundText = false;
-    entry["optionText"][ctx.language] = GetLocalizedText(ctx, "Translation",
+    const char *locOptText = GetLocalizedText(ctx, "Translation",
         opt->keyword, opt->text, foundText);
+    entry["optionText"][ctx.language] = foundText ? Json::Value(locOptText) : Json::Value("");
     if (foundText) {
         anyHit = true;
     }
@@ -894,8 +927,9 @@ static void BuildLocalizedMediaSizeMap(const PpdLocale &ctx,
         Json::Value entry;
         entry["default"] = sizeChoice->text;
         bool found = false;
-        entry[ctx.language] = GetLocalizedText(ctx, "PageSize", sizeChoice->choice,
+        const char *locSize = GetLocalizedText(ctx, "PageSize", sizeChoice->choice,
             sizeChoice->text, found);
+        entry[ctx.language] = found ? Json::Value(locSize) : Json::Value("");   // D6 空串占位
         if (found) {
             anyHit = true;
         }
@@ -934,8 +968,9 @@ static void BuildLocalizedMediaTypeMap(const PpdLocale &ctx,
         Json::Value entry;
         entry["default"] = typeChoice->text;
         bool found = false;
-        entry[ctx.language] = GetLocalizedText(ctx, "MediaType", typeChoice->choice,
+        const char *locType = GetLocalizedText(ctx, "MediaType", typeChoice->choice,
             typeChoice->text, found);
+        entry[ctx.language] = found ? Json::Value(locType) : Json::Value("");   // D6 空串占位
         if (found) {
             anyHit = true;
         }
@@ -950,8 +985,8 @@ static void BuildLocalizedMediaTypeMap(const PpdLocale &ctx,
 // Builds ppdOptionTextMap by reusing PpdAdapter's dimension/key pipeline
 // (CUPS_PPD_FIELD_MMAP drives selection - zero drift) with the language layer
 // keyed by the queried language. The adapter queries real PPD choice names
-// internally; language key always present with default-text fallback for
-// tokens without inline translation (always-write ruling).
+// internally; language key always present, miss token carries the "" placeholder
+// (D6 ruling: no default-text fallback, app-side distinguishes via empty string).
 static void BuildLocalizedOptionTextMap(const PpdLocale &ctx,
     Json::Value &textMap, bool &hasTranslation)
 {
@@ -970,7 +1005,7 @@ static void BuildLocalizedOptionTextMap(const PpdLocale &ctx,
         }
         for (const auto &token : entry["default"].getMemberNames()) {
             if (!langChoices.isMember(token)) {
-                langChoices[token] = entry["default"][token];
+                langChoices[token] = Json::Value("");   // D6: miss 空串占位，不回填 default
             }
         }
         textMap[keyword][ctx.language] = langChoices;
@@ -999,6 +1034,9 @@ static int32_t BuildLocalizedResultJson(const std::string &language,
         rootJs["mediaTypeMap"] = parts.mediaTypeMap;  // D3: empty (dropped) -> key absent like capability
     }
     rootJs["ppdOptionTextMap"] = parts.optionTextMap;
+    // D5: sanitize UTF-8 before serialization (cups may hard-truncate multi-byte
+    // PPD text at the 80-byte field boundary, leaving a dangling sequence).
+    PrintJsonUtil::SanitizeUtf8(rootJs);
     resultJson = PrintJsonUtil::WriteStringUTF8(rootJs);
     return E_PRINT_NONE;
 }
