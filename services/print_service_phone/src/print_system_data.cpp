@@ -26,6 +26,7 @@
 #include "print_utils.h"
 #ifdef CUPS_ENABLE
 #include "print_cups_client.h"
+#include "utf8_sanitize.h"
 #endif  // CUPS_ENABLE
 
 namespace OHOS {
@@ -657,6 +658,7 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
         std::istringstream iss(options);
         if (!PrintJsonUtil::ParseFromStream(iss, capsJson["options"])) {
             PRINT_HILOGE("json accept capability options fail");
+            Utf8Sanitize(capsJson, "capability-json");   // review: partial tree still exits
             return;
         }
     }
@@ -664,7 +666,7 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
     // bypass the print_cups_ppd.cpp exits -- notably custom page-size display names built
     // from sizeChoice->text (libcups 80-byte-truncated field). Sanitize this exit too so
     // the persisted printer/capability JSON is always valid UTF-8.
-    PrintJsonUtil::SanitizeUtf8(capsJson, "capability-json");
+    Utf8Sanitize(capsJson, "capability-json");
 }
 
 void PrintSystemData::ConvertPrintResolutionToJson(PrinterCapability &printerCapability, Json::Value &capsJson)

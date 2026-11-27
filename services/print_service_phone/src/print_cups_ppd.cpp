@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <sstream>
 #include <cctype>
+#include "utf8_sanitize.h"
 
 namespace OHOS::Print {
 using namespace std;
@@ -229,15 +230,15 @@ struct PpdLocale {
     std::string language;
 };
 
-static const char *GetLocalizedText(const PpdLocale &ctx, const char *keyword, const char *spec,
-    const char *defaultText, bool &hasTranslation)
+static const char *GetLocalizedText(const PpdLocale &ctx, const char *keyword,
+    const char *spec, bool &hasTranslation)
 {
     ppd_attr_t *locattr = _ppdLocalizedAttr(ctx.ppd, keyword, spec, ctx.language.c_str());
     if (locattr == nullptr || locattr->text[0] == '\0') {
-        return defaultText;
+        hasTranslation = false;
+        return "";
     }
     hasTranslation = true;
-    PRINT_HILOGD("Inline hit: keyword=%{public}s", keyword);
     return locattr->text;
 }
 
@@ -314,9 +315,9 @@ void GetAdvanceOptionsFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
     }
     // D5: PPD-sourced text may carry cups 80-byte truncated UTF-8 tails; sanitize at
     // each serialization exit before writing (values only; shape untouched).
-    PrintJsonUtil::SanitizeUtf8(advanceOptJs, "advanceOptions");
+    Utf8Sanitize(advanceOptJs, "advanceOptions");
     printerCaps.SetPrinterAttrNameAndValue("advanceOptions", PrintJsonUtil::WriteString(advanceOptJs).c_str());
-    PrintJsonUtil::SanitizeUtf8(advanceDefaultJs, "advanceDefault");
+    Utf8Sanitize(advanceDefaultJs, "advanceDefault");
     printerCaps.SetPrinterAttrNameAndValue("advanceDefault", PrintJsonUtil::WriteString(advanceDefaultJs).c_str());
 }
 
@@ -379,7 +380,7 @@ void ParsePageSizeAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printerC
     mediaSizeMap["default"] = mediaSizeMapDefaultLanguage;
     mediaSizeMap["zh_CN"] = mediaSizeMapCNLanguage;
     printerCaps.SetSupportedPageSize(supportedPageSizes);
-    PrintJsonUtil::SanitizeUtf8(mediaSizeMap, "mediaSizeMap");   // D5 exit sanitize
+    Utf8Sanitize(mediaSizeMap, "mediaSizeMap");   // D5 exit sanitize
     printerCaps.SetPrinterAttrNameAndValue("mediaSizeMap", PrintJsonUtil::WriteString(mediaSizeMap).c_str());
     FindDefaultPageSize(ppdCache, sizeOption, printerCaps);
 }
@@ -462,7 +463,7 @@ void ApplyMediaTypeAttributes(PrinterCapability &printerCaps,
     // D5 exit sanitize (local copies: params are const refs; jsonArrayOld is pwg-only
     // but passes through the same guard for uniformity)
     Json::Value sanitizedArray = jsonArray;
-    PrintJsonUtil::SanitizeUtf8(sanitizedArray, "mediaTypeMap");
+    Utf8Sanitize(sanitizedArray, "mediaTypeMap");
     printerCaps.SetPrinterAttrNameAndValue("mediaTypeMap", PrintJsonUtil::WriteString(sanitizedArray).c_str());
     // compatible with Spooler USB
     printerCaps.SetPrinterAttrNameAndValue("media-type-supported",
@@ -586,7 +587,7 @@ void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
     Json::Value cupsOptionsJson = printerCaps.GetPrinterAttrGroupJson();
     options["cupsOptions"] = cupsOptionsJson;
 
-    PrintJsonUtil::SanitizeUtf8(options, "setOption");   // D5: catch-all (make/manufacturer/nickname etc.)
+    Utf8Sanitize(options, "setOption");   // D5: catch-all (make/manufacturer/nickname etc.)
     std::string optionStr = PrintJsonUtil::WriteString(options);
     PRINT_HILOGD("SetOption: %{public}s", optionStr.c_str());
     printerCaps.SetOption(optionStr);
@@ -761,10 +762,10 @@ static void GetLocalizedAdvanceOptJsSingle(const PpdLocale &ctx, ppd_option_t *o
         defaultChoices[choices[k].choice] = choices[k].text;
         bool found = false;
         const char *locText = GetLocalizedText(ctx, opt->keyword,
-            choices[k].choice, choices[k].text, found);
+            choices[k].choice, found);
         // D6: miss token -> "" (not the default text) so the app can distinguish
         // an inline translation from a fallback; default layer already carries the text.
-        langChoices[choices[k].choice] = found ? Json::Value(locText) : Json::Value("");
+        langChoices[choices[k].choice] = Json::Value(locText);
         if (found) {
             anyHit = true;
         }
@@ -774,8 +775,8 @@ static void GetLocalizedAdvanceOptJsSingle(const PpdLocale &ctx, ppd_option_t *o
     entry["optionText"]["default"] = opt->text;
     bool foundText = false;
     const char *locOptText = GetLocalizedText(ctx, "Translation",
-        opt->keyword, opt->text, foundText);
-    entry["optionText"][ctx.language] = foundText ? Json::Value(locOptText) : Json::Value("");
+        opt->keyword, foundText);
+    entry["optionText"][ctx.language] = Json::Value(locOptText);
     if (foundText) {
         anyHit = true;
     }
@@ -834,9 +835,8 @@ static void BuildLocalizedMediaSizeMap(const PpdLocale &ctx,
         Json::Value entry;
         entry["default"] = sizeChoice->text;
         bool found = false;
-        const char *locSize = GetLocalizedText(ctx, "PageSize", sizeChoice->choice,
-            sizeChoice->text, found);
-        entry[ctx.language] = found ? Json::Value(locSize) : Json::Value("");   // D6 空串占位
+        const char *locSize = GetLocalizedText(ctx, "PageSize", sizeChoice->choice, found);
+        entry[ctx.language] = Json::Value(locSize);   // D6: miss 返回 ""，键恒写
         if (found) {
             anyHit = true;
         }
@@ -875,9 +875,8 @@ static void BuildLocalizedMediaTypeMap(const PpdLocale &ctx,
         Json::Value entry;
         entry["default"] = typeChoice->text;
         bool found = false;
-        const char *locType = GetLocalizedText(ctx, "MediaType", typeChoice->choice,
-            typeChoice->text, found);
-        entry[ctx.language] = found ? Json::Value(locType) : Json::Value("");   // D6 空串占位
+        const char *locType = GetLocalizedText(ctx, "MediaType", typeChoice->choice, found);
+        entry[ctx.language] = Json::Value(locType);   // D6: miss 返回 ""，键恒写
         if (found) {
             anyHit = true;
         }
@@ -910,7 +909,7 @@ static int32_t BuildLocalizedResultJson(const std::string &language,
     }
     // D5: sanitize UTF-8 before serialization (cups may hard-truncate multi-byte
     // PPD text at the 80-byte field boundary, leaving a dangling sequence).
-    PrintJsonUtil::SanitizeUtf8(rootJs, "query-result");
+    Utf8Sanitize(rootJs, "query-result");
     resultJson = PrintJsonUtil::WriteStringUTF8(rootJs);
     return E_PRINT_NONE;
 }

@@ -24,6 +24,7 @@
 #include "print_system_data.h"
 #undef private
 #include "print_json_util.h"
+#include "utf8_sanitize.h"
 #include "print_log.h"
 #include "print_constant.h"
 #include "print_cups_client.h"
@@ -2961,7 +2962,6 @@ HWTEST_F(PrintSystemDataTest, PrintSystemData_EnterpriseState_CachedAndUsed, Tes
     EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("ent-001", out));
 }
 
-
 // UT-001（print-code-review F-001 整改）：capability JSON 出口净化。
 // custom 纸张显示名源自 libcups 80 字节截断字段（sizeChoice->text），可能带悬空 UTF-8 尾；
 // ConvertPrinterCapabilityToJson 出口须净化为合法 UTF-8（持久化 printer 文件可被严格解析）。
@@ -2975,7 +2975,7 @@ HWTEST_F(PrintSystemDataTest, ConvertPrinterCapability_CustomUtf8PageName_Saniti
     }
     const std::string dangling = tib + "\xE0\xBD";   // 27 字藏语被截到 80 字节：尾悬空前缀
     ASSERT_EQ(dangling.size(), 80u);
-    ASSERT_FALSE(PrintJsonUtil::IsValidUtf8(dangling));
+    ASSERT_FALSE(Utf8IsValid(dangling));
 
     PrinterCapability printerCapability;
     std::vector<PrintPageSize> pageSizeList;
@@ -2987,7 +2987,7 @@ HWTEST_F(PrintSystemDataTest, ConvertPrinterCapability_CustomUtf8PageName_Saniti
     ASSERT_TRUE(capsJson["pageSize"].isArray());
     ASSERT_GT(capsJson["pageSize"].size(), 0u);
     EXPECT_EQ(capsJson["pageSize"][0u]["name"].asString(), tib);   // 悬空尾删除，保留合法前缀
-    EXPECT_TRUE(PrintJsonUtil::IsValidUtf8(PrintJsonUtil::WriteStringUTF8(capsJson)));
+    EXPECT_TRUE(Utf8IsValid(PrintJsonUtil::WriteStringUTF8(capsJson)));
 }
 
 }  // namespace Print
