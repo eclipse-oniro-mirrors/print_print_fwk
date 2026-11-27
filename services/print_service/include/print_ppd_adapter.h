@@ -86,6 +86,8 @@ public:
 private:
     static std::string ResolveTextKey(const std::string &pwgValue,
         const std::map<std::string, int> *enumMap);
+    static std::string ResolveStandardTextKey(const ResolveContext &ctx, const ppd_choice_t &choice,
+        std::string &ppdKey);
     static bool FindCacheEntry(ppd_file_t *ppd, ResolverType resolver,
         const char *choice, std::string &pwgKey);
     static void BuildEntries(const ResolveContext &ctx, EntryResult &result);

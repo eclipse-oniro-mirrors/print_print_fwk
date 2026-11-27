@@ -952,7 +952,7 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_MixedCaseChoices_NormalizesLookup, 
     RemoveTempFile(ppdPath);
 }
 
-HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedMediaType_UsesPpdChoiceAsTextKey, TestSize.Level1)
+HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedChoicesWithText_UsesPpdChoiceKeys, TestSize.Level1)
 {
     std::string content = "*PPD-Adobe: \"4.3\"\n"
         "*FileVersion: \"1.0\"\n"
@@ -964,6 +964,11 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedMediaType_UsesPpdChoiceAsTe
         "*ColorDevice: True\n"
         "*DefaultColor: Color\n"
         "*cupsLanguages: \"en zh_CN\"\n"
+        "*OpenUI ColorModel: PickOne\n"
+        "*DefaultColorModel: Pantone\n"
+        "*ColorModel Pantone/: \"\"\n"
+        "*zh_CN.ColorModel Pantone/\u4e13\u8272: \"\"\n"
+        "*CloseUI: ColorModel\n"
         "*OpenUI MediaType: PickOne\n"
         "*DefaultMediaType: CustomBond\n"
         "*MediaType CustomBond/Bond Paper: \"<<MediaType(CustomBond)>>setpagedevice\"\n"
@@ -982,6 +987,10 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedMediaType_UsesPpdChoiceAsTe
     const Json::Value &choices = optionMap["defaultMediaType"]["choices"];
     EXPECT_EQ(choices["CustomBond"].asString(), "CustomBond");
     EXPECT_EQ(choices["stationery"].asString(), "Plain");
+    EXPECT_EQ(optionMap["defaultColorMode"]["choices"]["Pantone"].asString(), "Pantone");
+    const Json::Value &colorTexts = textMap["ColorModel"];
+    EXPECT_EQ(colorTexts["default"]["Pantone"].asString(), "Pantone");
+    EXPECT_EQ(colorTexts["zh_CN"]["Pantone"].asString(), "\u4e13\u8272");
     const Json::Value &mediaTexts = textMap["MediaType"];
     EXPECT_EQ(mediaTexts["default"]["CustomBond"].asString(), "Bond Paper");
     EXPECT_EQ(mediaTexts["zh_CN"]["CustomBond"].asString(), "\u7279\u79cd\u7eb8");
