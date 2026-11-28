@@ -65,7 +65,7 @@ size_t Utf8SeqLen(const char *data, size_t len, size_t pos)
 {
     const unsigned char lead = static_cast<unsigned char>(data[pos]);
     const size_t need = Utf8LeadNeed(lead);
-    if (need == 0 || pos + need > len) {
+    if (need == 0 || need > len - pos) {
         return 0;
     }
     unsigned int cp = lead & ((1u << (UTF8_LEAD_DATA_BITS - need)) - 1u);
@@ -121,7 +121,9 @@ std::string Utf8StripIllegal(const char *data, size_t len)
 bool Utf8TreeHasIllegal(const Json::Value &node)
 {
     if (node.isString()) {
-        /* jsoncpp 1.9.6 字符串 Value::size() 恒为 0，取 asCString+strlen 零拷贝 */
+        /* jsoncpp 1.9.6 字符串 Value::size() 恒为 0，值路径取 asCString+strlen；
+           对象键路径用 memberName() 取 map 自有缓冲（it.key() 按值返回临时对象，
+           对其 asCString 是悬垂指针，禁用） */
         const char *buf = node.asCString();
         return !Utf8BufClean(buf, strlen(buf));
     }
@@ -135,7 +137,7 @@ bool Utf8TreeHasIllegal(const Json::Value &node)
     }
     if (node.isObject()) {
         for (Json::Value::const_iterator it = node.begin(); it != node.end(); ++it) {
-            const char *key = it.key().asCString();
+            const char *key = it.memberName();  /* map-owned buffer, valid for the iteration */
             if (!Utf8BufClean(key, strlen(key)) || Utf8TreeHasIllegal(*it)) {
                 return true;
             }
@@ -165,7 +167,7 @@ Json::Value SanitizeNode(const Json::Value &node, FixStat &stat)
     if (node.isObject()) {
         Json::Value obj(Json::objectValue);
         for (Json::Value::const_iterator it = node.begin(); it != node.end(); ++it) {
-            const char *key = it.key().asCString();
+            const char *key = it.memberName();  /* map-owned buffer, valid for the iteration */
             if (!Utf8BufClean(key, strlen(key))) {
                 stat.keyDrops++;
                 continue;
