@@ -755,7 +755,6 @@ std::string CreatePpdWithLanguages()
 }
 
 void RemoveLangPpd(const std::string &path) { unlink(path.c_str()); }
-
 }
 
 // ===== T16: GetLocalizedStringsFromPpd tests =====
@@ -867,7 +866,6 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_AdvanceOptionMaxLenMatches
     EXPECT_EQ(root["advanceOptions"].size(), expected);
     RemoveTempFile(ppdPath);
     setlocale(LC_ALL, prevLocale);
-
 }
 
 HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_PartialTranslationFallback, TestSize.Level1)

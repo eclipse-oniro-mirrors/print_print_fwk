@@ -604,6 +604,27 @@ void ParseCustomPageSizeFromPpd(ppd_file_t *ppd, Json::Value &options)
         PRINT_HILOGI("customPageSizeRange: not supported (probed)");
     }
 }
+/* D6: make default/zh_CN key sets of a ppdOptionTextMap entry bidirectionally
+   equal-length; missing tokens on either side get the "" placeholder. */
+static void MergeTextMapSymmetric(Json::Value &entry)
+{
+    Json::Value zhLayer = entry.isMember("zh_CN") ?
+        entry["zh_CN"] : Json::Value(Json::objectValue);
+    Json::Value defLayer = entry["default"];
+    for (const auto &token : defLayer.getMemberNames()) {
+        if (!zhLayer.isMember(token)) {
+            zhLayer[token] = Json::Value("");
+        }
+    }
+    for (const auto &token : zhLayer.getMemberNames()) {
+        if (!defLayer.isMember(token)) {
+            defLayer[token] = Json::Value("");
+        }
+    }
+    entry["default"] = defLayer;
+    entry["zh_CN"] = zhLayer;
+}
+
 
 void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
 {
@@ -634,21 +655,7 @@ void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
         if (!entry.isMember("default")) {
             continue;
         }
-        Json::Value zhLayer = entry.isMember("zh_CN") ?
-            entry["zh_CN"] : Json::Value(Json::objectValue);
-        Json::Value defLayer = entry["default"];
-        for (const auto &token : defLayer.getMemberNames()) {
-            if (!zhLayer.isMember(token)) {
-                zhLayer[token] = Json::Value("");
-            }
-        }
-        for (const auto &token : zhLayer.getMemberNames()) {
-            if (!defLayer.isMember(token)) {
-                defLayer[token] = Json::Value("");   // 对称补齐：zh 独有键入 default 空串
-            }
-        }
-        entry["default"] = defLayer;
-        entry["zh_CN"] = zhLayer;
+        MergeTextMapSymmetric(entry);
     }
     if (!ppdOptionMap.empty()) {
         options["ppdDriverType"] = "ppd";
