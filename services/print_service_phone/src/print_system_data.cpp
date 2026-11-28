@@ -24,9 +24,9 @@
 #include "print_util.h"
 #include "print_constant.h"
 #include "print_utils.h"
+#include "utf8_sanitize.h"
 #ifdef CUPS_ENABLE
 #include "print_cups_client.h"
-#include "utf8_sanitize.h"
 #endif  // CUPS_ENABLE
 
 namespace OHOS {
