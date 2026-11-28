@@ -1916,11 +1916,6 @@ bool PrintServiceAbility::UpdatePrintJobOptionByPrinterId(PrintJob &printJob)
     printJob.GetPageSize(pageSize);
     UpdatePageSizeNameWithPrinterInfo(printerInfo, pageSize);
     printJob.SetPageSize(pageSize);
-    if (ValidateCustomPageSize(printerInfo, pageSize) != E_PRINT_NONE) {
-        PRINT_HILOGE("custom page size validation failed, printerId=%{public}s, pageSizeId=%{public}s",
-            PrintUtils::AnonymizePrinterId(printJob.GetPrinterId()).c_str(), pageSize.GetId().c_str());
-        return false;
-    }
     std::string updatedOption = PrintJsonUtil::WriteString(infoJson);
     PRINT_HILOGD("Updated print job option: %{public}s", PrintUtils::AnonymizeJobOption(updatedOption).c_str());
     printJob.SetOption(updatedOption);
@@ -6041,79 +6036,6 @@ void PrintServiceAbility::UpdatePageSizeNameWithPrinterInfo(PrinterInfo &printer
             }
         }
     }
-}
-
-int32_t PrintServiceAbility::ValidateCustomPageSize(PrinterInfo &printerInfo, const PrintPageSize &pageSize)
-{
-    PrintPageSize matchedPageSize;
-    if (PrintPageSize::FindPageSizeById(pageSize.GetId(), matchedPageSize)) {
-        return E_PRINT_NONE;
-    }
-    PrinterCapability printerCapability;
-    printerInfo.GetCapability(printerCapability);
-    std::vector<PrintPageSize> supportedPageSizeList;
-    printerCapability.GetSupportedPageSize(supportedPageSizeList);
-    for (const auto &supportedPageSize : supportedPageSizeList) {
-        if (supportedPageSize.GetId() == pageSize.GetId()) {
-            return E_PRINT_NONE;
-        }
-    }
-    CustomPageSizeRange range;
-    int32_t ret = GetCustomPageSizeRangeFromCapability(printerCapability, range);
-    if (ret != E_PRINT_NONE) {
-        return ret;
-    }
-    uint32_t w = pageSize.GetWidth();
-    uint32_t h = pageSize.GetHeight();
-    // Open interval: values equal to minWidth/maxWidth/minHeight/maxHeight are rejected.
-    if (w < range.minWidth || w > range.maxWidth ||
-        h < range.minHeight || h > range.maxHeight) {
-        PRINT_HILOGE("custom page size out of range: w=%{public}u, h=%{public}u, "
-            "range=[%{public}u,%{public}u]x[%{public}u,%{public}u]",
-            w, h, range.minWidth, range.maxWidth, range.minHeight, range.maxHeight);
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    PRINT_HILOGI("custom page size validated: w=%{public}u, h=%{public}u", w, h);
-    return E_PRINT_NONE;
-}
-
-int32_t PrintServiceAbility::GetCustomPageSizeRangeFromCapability(const PrinterCapability &printerCapability,
-    CustomPageSizeRange &range)
-{
-    if (!printerCapability.HasOption()) {
-        PRINT_HILOGE("printer capability has no option, custom page size not supported");
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    Json::Value optionJson;
-    if (!PrintJsonUtil::Parse(printerCapability.GetOption(), optionJson) || !optionJson.isObject()) {
-        std::string optionStr = printerCapability.GetOption();
-        PRINT_HILOGE("failed to parse printer capability option: %{public}s", optionStr.c_str());
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    if (!PrintJsonUtil::IsMember(optionJson, CUSTOM_PAGE_SIZE_RANGE_KEY) ||
-        !optionJson[CUSTOM_PAGE_SIZE_RANGE_KEY].isObject()) {
-        PRINT_HILOGE("printer does not support custom page size");
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    Json::Value rangeJson = optionJson[CUSTOM_PAGE_SIZE_RANGE_KEY];
-    if (!PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MIN_WIDTH) ||
-        !PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MAX_WIDTH) ||
-        !PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MIN_HEIGHT) ||
-        !PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MAX_HEIGHT)) {
-        PRINT_HILOGE("customPageSizeRange is incomplete");
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    range.minWidth = rangeJson[CUSTOM_PAGE_SIZE_MIN_WIDTH].asUInt();
-    range.maxWidth = rangeJson[CUSTOM_PAGE_SIZE_MAX_WIDTH].asUInt();
-    range.minHeight = rangeJson[CUSTOM_PAGE_SIZE_MIN_HEIGHT].asUInt();
-    range.maxHeight = rangeJson[CUSTOM_PAGE_SIZE_MAX_HEIGHT].asUInt();
-    if (range.minWidth > range.maxWidth || range.minHeight > range.maxHeight) {
-        PRINT_HILOGE("invalid customPageSizeRange: minWidth=%{public}u, maxWidth=%{public}u, "
-            "minHeight=%{public}u, maxHeight=%{public}u",
-            range.minWidth, range.maxWidth, range.minHeight, range.maxHeight);
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    return E_PRINT_NONE;
 }
 
 void PrintServiceAbility::UpdatePrintJobOptionWithPrinterPreferences(
