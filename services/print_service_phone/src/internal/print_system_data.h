@@ -101,6 +101,7 @@ public:
 
 private:
     bool ParsePrinterListJsonV1(Json::Value& jsonObject);
+    void MigratePpdAvailableLanguages();
     bool GetJsonObjectFromFile(Json::Value &jsonObject, const std::string &fileName);
     void ConvertPrinterCapabilityToJson(PrinterCapability &printerCapability, Json::Value &capsJson);
     void ConvertPrintMarginToJson(PrinterCapability &printerCapability, Json::Value &capsJson);
