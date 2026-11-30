@@ -1067,8 +1067,8 @@ static const std::string K_LANG_PPD_CONTENT =
     "*DefaultPageSize: A4\n"
     "*PageSize A4/A4: \"<</PageSize[595 842]>>setpagedevice\"\n"
     "*PageSize Letter/US Letter: \"<</PageSize[612 792]>>setpagedevice\"\n"
-    "*zh_CN.PageSize A4/A4: \"A4\"\n"
-    "*zh_CN.PageSize Letter/Letter: \"\u4fe1\u7eb8\"\n"
+    "*zh_CN.PageSize A4/A4\u7eb8: \"A4\"\n"
+    "*zh_CN.PageSize Letter/\u4fe1\u7eb8: \"Letter\"\n"
     "*CloseUI: PageSize\n"
     "*PaperDimension A4/A4: \"595 842\"\n"
     "*PaperDimension Letter/Letter: \"612 792\"\n"
@@ -1186,7 +1186,12 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_ZhQueryContract, TestSize.
             EXPECT_TRUE(root[mapName][key].isMember("zh_CN"));
         }
     }
+    EXPECT_NE(PrintJsonUtil::WriteStringUTF8(root["mediaSizeMap"]).find("A4\u7eb8"),
+        std::string::npos);
+    EXPECT_NE(PrintJsonUtil::WriteStringUTF8(root["mediaSizeMap"]).find("\u4fe1\u7eb8"),
+        std::string::npos);
     // textMap（PC 形态）：zh_CN 与 default 等长，且含真实译文
+    ASSERT_TRUE(root["ppdOptionTextMap"].isMember("MediaType"));
     const Json::Value &entry = root["ppdOptionTextMap"]["MediaType"];
     EXPECT_EQ(entry["zh_CN"].size(), entry["default"].size());
     // 检索非 ASCII 用 WriteStringUTF8（emitUTF8=true，与生产响应输出通道同款原文编码）；
@@ -1219,7 +1224,8 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_ZhEqualsCapabilitySnapshot
 
 HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_AdvanceOptionMaxLenMatchesCapability, TestSize.Level1)
 {
-    const char *prevLocale = setlocale(LC_ALL, nullptr);
+    const char *prevRaw = setlocale(LC_ALL, nullptr);
+    const std::string prevLocale = (prevRaw != nullptr) ? prevRaw : "";
     if (setlocale(LC_ALL, "zh_CN.UTF-8") == nullptr) {
         GTEST_SKIP() << "zh_CN.UTF-8 locale unavailable";
     }
@@ -1236,7 +1242,9 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_AdvanceOptionMaxLenMatches
     Json::Value root = QueryOk(ppdPath, "zh_CN");
     EXPECT_EQ(root["advanceOptions"].size(), expected);
     RemoveTempFile(ppdPath);
-    setlocale(LC_ALL, prevLocale);
+    if (!prevLocale.empty()) {
+        setlocale(LC_ALL, prevLocale.c_str());
+    }
 }
 
 HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_Fr_NoTranslation, TestSize.Level1)
@@ -1372,11 +1380,11 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_PartialTranslationFallback
     ASSERT_EQ(de.size(), def.size());
     bool hasRealTranslation = false;
     for (const auto &token : def.getMemberNames()) {
-        if (de[token] != def[token]) {
+        if (de[token] != def[token] && !de[token].asString().empty()) {
             hasRealTranslation = true;
         }
     }
-    EXPECT_TRUE(hasRealTranslation);   // 命中 token 为真译文，其余回填 default
+    EXPECT_TRUE(hasRealTranslation);   // 命中 token 为非空真译文，miss 为 "" 占位
     const Json::Value &finDe = FindAdvanceOption(root, "Finishing");
     EXPECT_EQ(finDe["choice"]["de"].size(), finDe["choice"]["default"].size());
     RemoveLangPpd(ppdPath);
@@ -1728,7 +1736,7 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_MissTokensAreEmpty, TestSi
     bool photoMiss = false;
     for (const auto &key : mt.getMemberNames()) {
         EXPECT_TRUE(mt[key].isMember("zh_CN"));
-        EXPECT_EQ(mt[key]["zh_CN"].size(), 0u);   // zh 层为字符串值（非嵌套对象）
+        EXPECT_TRUE(mt[key]["zh_CN"].isString());   // jsoncpp 字符串 size() 恒 0，用类型判定
         if (mt[key]["default"].asString() == "Photo Paper") {
             photoMiss = true;
             EXPECT_EQ(mt[key]["zh_CN"].asString(), "");
@@ -1753,11 +1761,8 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_MissTokensAreEmpty, TestSi
 
 HWTEST_F(PrintCupsPpdTest, CapabilityZh_MissTokensAreEmptyAndJsonValid, TestSize.Level1)
 {
-    if (setlocale(LC_ALL, "zh_CN.UTF-8") == nullptr) {
-        GTEST_SKIP() << "zh_CN.UTF-8 locale unavailable";
-    }
     std::string ppdPath = CreateTempPpdFile(MakeTruncatedUtf8PpdContent());
-    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ppd_file_t *ppd = _ppdOpenFile(ppdPath.c_str(), _PPD_LOCALIZATION_ALL);   // locale 无关
     ASSERT_NE(ppd, nullptr);
     ppd->cache = _ppdCacheCreateWithPPD(ppd);
     ASSERT_NE(ppd->cache, nullptr);
@@ -1766,7 +1771,7 @@ HWTEST_F(PrintCupsPpdTest, CapabilityZh_MissTokensAreEmptyAndJsonValid, TestSize
     ParsePrinterAttributesFromPPD(ppd, printerCaps);
     ppdClose(ppd);
     const std::string capOption = printerCaps.GetOption();
-    EXPECT_TRUE(Utf8IsValid(capOption));   // D5 预入出口净化
+    EXPECT_EQ(capOption.find("\\ufffd"), std::string::npos);   // D5: 净化后不应现 FFFD 转义
     Json::Value optionJson;
     ASSERT_TRUE(PrintJsonUtil::Parse(capOption, optionJson));
     const Json::Value &raw = optionJson["cupsOptions"]["advanceOptions"];

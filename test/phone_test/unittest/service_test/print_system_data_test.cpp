@@ -2442,12 +2442,27 @@ HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_InvalidJsonOption, Te
     EXPECT_EQ(upJson.GetOption(), "{invalid json");   // 未被改写
 }
 
+static bool ModelDirWritable(const std::string &dir)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream probe(dir + "probe.tmp");
+    if (!probe.is_open()) {
+        return false;
+    }
+    probe.close();
+    std::filesystem::remove(dir + "probe.tmp", ec);
+    return true;
+}
+
 HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_ModelDirSupplement, TestSize.Level1)
 {
     auto systemData = std::make_shared<PrintSystemData>();
     std::string modelDir = DelayedSingleton<PrintCupsClient>::GetInstance()->GetCurCupsModelDir();
+    if (!ModelDirWritable(modelDir)) {
+        GTEST_SKIP() << "model dir not writable";
+    }
     std::error_code ec;
-    std::filesystem::create_directories(modelDir, ec);
     std::string ppdPath = modelDir + "migrate_lang.ppd";
     {
         std::ofstream file(ppdPath, std::ios::trunc);
