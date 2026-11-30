@@ -247,7 +247,6 @@ static const std::string NOT_BACKEND_PRINTER = "ipp,ipps,lpd,socket,usb,http,bsU
 static const std::string SERIAL = "serial=";
 static const std::string CUPS_SOCKET_PATH = "/data/service/el1/public/print_service/cups/socket/cups.sock";
 static const std::string PRINTER_ID_USB_PREFIX = "USB";
-static const std::string PRINTER_MAKE_UNKNOWN = "Unknown";
 static const std::string SPOOLER_BUNDLE_NAME = "com.ohos.spooler";
 static const std::string DEFAULT_POLICY = "default";
 static const std::string IPPOVERUSB_PREFIX = ":IPP-";
@@ -408,7 +407,7 @@ void DeviceCb(const char *deviceClass, const char *deviceId, const char *deviceI
     PRINT_HILOGD("make-and-model = %{private}s\n", deviceMakeAndModel);
     std::string printerUri(deviceUri);
     std::string printerMake(deviceMakeAndModel);
-    if (printerUri.length() > SERIAL_LENGTH && printerMake != PRINTER_MAKE_UNKNOWN) {
+    if (printerUri.length() > SERIAL_LENGTH) {
         std::string id(deviceInfo);
         std::string serial = GetUsbPrinterSerial(printerUri);
         PRINT_HILOGD("serial = %{private}s\n", serial.c_str());
