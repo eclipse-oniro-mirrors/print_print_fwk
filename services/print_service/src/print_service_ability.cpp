@@ -297,6 +297,10 @@ void PrintServiceAbility::UpdatePrinterStatus(PrinterInfo &printerInfo, PrinterS
 {
     printerInfo.SetPrinterStatus(printerStatus);
     PrintDataRepository::GetInstance().UpdatePrinterStatus(printerInfo.GetPrinterId(), printerStatus);
+    if (isLowPowerMode_) {
+        PRINT_HILOGI("in low power mode, skip sending printer status event");
+        return;
+    }
     SendPrinterEventChangeEvent(PRINTER_EVENT_STATE_CHANGED, printerInfo);
     SendPrinterChangeEvent(PRINTER_EVENT_STATE_CHANGED, printerInfo);
 }

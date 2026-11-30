@@ -503,7 +503,7 @@ private:
     int32_t currentUserId_;
 
     uint32_t enterLowPowerCount_;
-    bool isLowPowerMode_;
+    std::atomic<bool> isLowPowerMode_;
     VendorManager vendorManager;
     std::map<int32_t, PrintCallerAppInfo> discoveryCallerMap_;
     std::recursive_mutex discoveryMutex_;

@@ -101,6 +101,40 @@ HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_0057_NeedRename, TestS
     EXPECT_EQ(service->SendPrinterChangeEvent(event, info), 0);
 }
 
+HWTEST_F(PrintServiceAbilityTest, UpdatePrinterStatus_InLowPowerMode_ShouldNotNotifyApp, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    auto eventListenerMgr = DelayedSingleton<EventListenerMgr>::GetInstance();
+    eventListenerMgr->ClearAllListeners();
+    auto *mockListener = new MockPrintCallbackProxy();
+    sptr<IPrintCallback> listener = mockListener;
+    ASSERT_TRUE(eventListenerMgr->RegisterPrinterListener(PRINTER_CHANGE, listener));
+    auto userData = std::make_shared<PrintUserData>();
+    userData->RegisterPrinterCallback(PRINTER_CHANGE_EVENT_TYPE, listener);
+    service->printUserDataMap_[0] = userData;
+
+    const std::string printerId = "screen_off_printer";
+    PrinterInfo info;
+    info.SetPrinterId(printerId);
+    info.SetPrinterName(printerId);
+    PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, info);
+    EXPECT_CALL(*mockListener, OnCallback(PRINTER_EVENT_STATE_CHANGED, An<const PrinterInfo &>()))
+        .Times(2)
+        .WillRepeatedly(Return(true));
+    service->UpdatePrinterStatus(info, PRINTER_STATUS_IDLE);
+    Mock::VerifyAndClearExpectations(mockListener);
+
+    EXPECT_CALL(*mockListener, OnCallback(PRINTER_EVENT_STATE_CHANGED, An<const PrinterInfo &>())).Times(0);
+    service->isLowPowerMode_ = true;
+    service->UpdatePrinterStatus(info, PRINTER_STATUS_BUSY);
+
+    PrinterInfo storedInfo;
+    EXPECT_TRUE(PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, storedInfo));
+    EXPECT_EQ(info.GetPrinterStatus(), PRINTER_STATUS_BUSY);
+    EXPECT_EQ(storedInfo.GetPrinterStatus(), PRINTER_STATUS_BUSY);
+    eventListenerMgr->ClearAllListeners();
+}
+
 HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_0082_NeedRename, TestSize.Level1)
 {
     auto service = PrintServiceAbilityTest::CreateService();
