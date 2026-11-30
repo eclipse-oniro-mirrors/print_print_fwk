@@ -25,7 +25,7 @@ ohos_unittest("print_service_test") {
     "../fwk_inner_napi_test/mock",
     "${print_path}/frameworks/innerkitsimpl/print_impl/include",
     "${print_path}/frameworks/ohprint/include",
-    "${print_path}/frameworks/models/print_models/include"
+    "${print_path}/frameworks/models/print_models/include",
     "${print_path}/features/print_failure_ai_notifier/include",
     "${print_path}/services/print_service_phone/include",
     "${print_path}/services/print_service_phone/enterprise/include",
