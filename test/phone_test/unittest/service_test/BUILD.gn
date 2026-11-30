@@ -92,6 +92,7 @@ ohos_unittest("print_service_test") {
   }
 
   external_deps = [
+    "os_account:os_account_innerkits",
     "ability_base:base",
     "ability_base:want",
     "ability_base:zuri",
@@ -147,7 +148,6 @@ ohos_unittest("print_service_test") {
   }
 
   if (print_fwk_feature_print_failure_ai_notifier) {
-    external_deps += [ "os_account:os_account_innerkits" ]
     sources += [
       "${_test_path}/unittest/service_test/print_failure_ai_notifier_test.cpp",
       "${_test_path}/unittest/service_test/print_notification_builder_test.cpp",
