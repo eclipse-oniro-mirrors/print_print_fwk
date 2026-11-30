@@ -137,8 +137,9 @@ bool Utf8TreeHasIllegal(const Json::Value &node)
     }
     if (node.isObject()) {
         for (Json::Value::const_iterator it = node.begin(); it != node.end(); ++it) {
-            const char *key = it.memberName();  /* map-owned buffer, valid for the iteration */
-            if (!Utf8BufClean(key, strlen(key)) || Utf8TreeHasIllegal(*it)) {
+            char const *keyEnd = nullptr;
+            const char *key = it.memberName(&keyEnd);  /* map-owned [key, keyEnd), embedded-NUL safe */
+            if (!Utf8BufClean(key, static_cast<size_t>(keyEnd - key)) || Utf8TreeHasIllegal(*it)) {
                 return true;
             }
         }
@@ -167,12 +168,13 @@ Json::Value SanitizeNode(const Json::Value &node, FixStat &stat)
     if (node.isObject()) {
         Json::Value obj(Json::objectValue);
         for (Json::Value::const_iterator it = node.begin(); it != node.end(); ++it) {
-            const char *key = it.memberName();  /* map-owned buffer, valid for the iteration */
-            if (!Utf8BufClean(key, strlen(key))) {
+            char const *keyEnd = nullptr;
+            const char *key = it.memberName(&keyEnd);  /* map-owned [key, keyEnd), embedded-NUL safe */
+            if (!Utf8BufClean(key, static_cast<size_t>(keyEnd - key))) {
                 stat.keyDrops++;
                 continue;
             }
-            obj[key] = SanitizeNode(*it, stat);
+            obj[std::string(key, keyEnd)] = SanitizeNode(*it, stat);
         }
         return obj;
     }
