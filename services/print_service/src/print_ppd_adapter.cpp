@@ -17,6 +17,7 @@
 #include "print_constant.h"
 #include "print_log.h"
 #include "print_page_size.h"
+#include "print_util.h"
 #include <set>
 
 namespace OHOS::Print {
@@ -269,6 +270,29 @@ std::string PpdAdapter::ResolveTextKey(const std::string &pwgValue,
     return std::to_string(it->second);
 }
 
+std::string PpdAdapter::ResolveStandardTextKey(const ResolveContext &ctx, const ppd_choice_t &choice,
+    std::string &ppdKey)
+{
+    std::string normalizedChoice = PrintUtil::ToUpper(choice.choice);
+    auto revIt = ctx.reverseChoiceMap->find(normalizedChoice);
+    std::string textKey;
+    if (revIt != ctx.reverseChoiceMap->end()) {
+        ppdKey = revIt->second;
+        textKey = ResolveTextKey(ppdKey, ctx.enumMap);
+    }
+    if (!textKey.empty()) {
+        return textKey;
+    }
+    ppd_attr_t *locattr = _ppdLocalizedAttr(ctx.ppd, ctx.opt->keyword, choice.choice, ctx.lang.c_str());
+    bool hasText = choice.text != nullptr && choice.text[0] != '\0';
+    bool hasTranslation = locattr != nullptr && locattr->text[0] != '\0';
+    if (!hasText && !hasTranslation) {
+        return "";
+    }
+    ppdKey = choice.choice;
+    return ppdKey;
+}
+
 // Look up the CUPS PWG name by PPD choice name in ppd->cache
 // CACHE_SIZES: search cache->sizes (e.g. "A4" -> "iso_a4_210x297mm")
 // CACHE_SOURCES: search cache->sources (e.g. "Main" -> "main")
@@ -298,7 +322,8 @@ bool PpdAdapter::FindCacheEntry(ppd_file_t *ppd, ResolverType resolver,
 // matching the application-side pageSize.name key for standard and custom sizes alike
 // CACHE_SOURCES: take PWG key from cache->sources, use PPD choice name as textMap key
 // STANDALONE: use PPD choice name for both key and value (identity mapping)
-// STANDARD: reverse-lookup PWG value from reverseChoiceMap as key, convert to int enum via enumMap as textMap key
+// STANDARD: reverse-lookup PWG value as key and convert to int enum as textMap key;
+// choices with text fall back to the raw PPD choice as both keys when no standard key can be resolved
 void PpdAdapter::BuildEntries(const ResolveContext &ctx, EntryResult &result)
 {
     ppd_file_t *ppd = ctx.ppd;
@@ -326,12 +351,7 @@ void PpdAdapter::BuildEntries(const ResolveContext &ctx, EntryResult &result)
             ppdKey = opt->choices[i].choice;
             textKey = opt->choices[i].choice;
         } else {
-            auto revIt = ctx.reverseChoiceMap->find(opt->choices[i].choice);
-            if (revIt == ctx.reverseChoiceMap->end()) {
-                continue;
-            }
-            ppdKey = revIt->second;
-            textKey = ResolveTextKey(ppdKey, ctx.enumMap);
+            textKey = ResolveStandardTextKey(ctx, opt->choices[i], ppdKey);
             if (textKey.empty()) {
                 continue;
             }
@@ -396,7 +416,7 @@ void PpdAdapter::WriteOptionMaps(const ResolveContext &ctx, const std::string &p
         optionEntry["choices"] = result.ppdChoices;
         ppdOptionMap[pwgType] = optionEntry;
     }
-    if (!result.textDefault.empty()) {
+    if (!result.textDefault.empty() || !result.textLang.empty()) {
         Json::Value textMap;
         textMap["default"] = result.textDefault;
         textMap[ctx.lang] = result.textLang;
@@ -420,8 +440,8 @@ void PpdAdapter::ProcessOptionEntry(ppd_file_t *ppd, const std::string &pwgType,
         enumMap = enumMapIt->second;
     }
     std::map<std::string, std::string> reverseChoiceMap;
-    for (const auto &entry : *choiceMmap) {
-        reverseChoiceMap[entry.second] = entry.first;
+    for (const auto &[pwgValue, choice] : *choiceMmap) {
+        reverseChoiceMap[PrintUtil::ToUpper(choice)] = pwgValue;
     }
     ResolveContext ctx = {ppd, opt, resolver, &reverseChoiceMap, enumMap, language};
     EntryResult result;

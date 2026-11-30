@@ -904,6 +904,103 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_AllOptions_PopulatesMaps, TestSize.
     RemoveTempFile(ppdPath);
 }
 
+HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_MixedCaseChoices_NormalizesLookup, TestSize.Level1)
+{
+    std::string content = "*PPD-Adobe: \"4.3\"\n"
+        "*FileVersion: \"1.0\"\n"
+        "*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n"
+        "*Manufacturer: \"Test\"\n"
+        "*ModelName: \"Test Printer\"\n"
+        "*NickName: \"Test Printer\"\n"
+        "*ColorDevice: True\n"
+        "*DefaultColor: Color\n"
+        "*OpenUI ColorModel: PickOne\n"
+        "*DefaultColorModel: RgB\n"
+        "*ColorModel RgB/Color: \"<<cupsColorModel 1>>setpagedevice\"\n"
+        "*ColorModel gRAY/Grayscale: \"<<cupsColorModel 0>>setpagedevice\"\n"
+        "*CloseUI: ColorModel\n"
+        "*OpenUI OutputMode: PickOne\n"
+        "*DefaultOutputMode: nOrMaL\n"
+        "*OutputMode nOrMaL/Normal: \"<</cupsCompression 1>>setpagedevice\"\n"
+        "*CloseUI: OutputMode\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+
+    Json::Value optionMap;
+    Json::Value textMap;
+    PpdAdapter::BuildOptionMaps(ppd, optionMap, textMap);
+
+    ASSERT_TRUE(optionMap.isMember("defaultColorMode"));
+    const Json::Value &choices = optionMap["defaultColorMode"]["choices"];
+    EXPECT_EQ(choices["color"].asString(), "RgB");
+    EXPECT_EQ(choices["RgB"].asString(), "RgB");
+    EXPECT_EQ(choices["monochrome"].asString(), "gRAY");
+    EXPECT_EQ(textMap["ColorModel"]["default"]["1"].asString(), "Color");
+    EXPECT_EQ(textMap["ColorModel"]["default"]["0"].asString(), "Grayscale");
+    EXPECT_EQ(optionMap["defaultPrintQuality"]["choices"]["4"].asString(), "nOrMaL");
+    EXPECT_EQ(textMap["cupsPrintQuality"]["default"]["4"].asString(), "Normal");
+    std::string optName;
+    std::string choiceName;
+    EXPECT_TRUE(ConvertOptionAndChoiceNameToPpd(ppd, PRINT_PARAM_TYPE_COLOR_MODE,
+        CUPS_PRINT_COLOR_MODE_COLOR, optName, choiceName));
+    EXPECT_EQ(optName, "ColorModel");
+    EXPECT_EQ(choiceName, "RgB");
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedChoicesWithText_UsesPpdChoiceKeys, TestSize.Level1)
+{
+    std::string content = "*PPD-Adobe: \"4.3\"\n"
+        "*FileVersion: \"1.0\"\n"
+        "*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n"
+        "*Manufacturer: \"Test\"\n"
+        "*ModelName: \"Test Printer\"\n"
+        "*NickName: \"Test Printer\"\n"
+        "*ColorDevice: True\n"
+        "*DefaultColor: Color\n"
+        "*cupsLanguages: \"en zh_CN\"\n"
+        "*OpenUI ColorModel: PickOne\n"
+        "*DefaultColorModel: Pantone\n"
+        "*ColorModel Pantone/: \"\"\n"
+        "*zh_CN.ColorModel Pantone/\u4e13\u8272: \"\"\n"
+        "*CloseUI: ColorModel\n"
+        "*OpenUI MediaType: PickOne\n"
+        "*DefaultMediaType: CustomBond\n"
+        "*MediaType CustomBond/Bond Paper: \"<<MediaType(CustomBond)>>setpagedevice\"\n"
+        "*MediaType Plain/Plain Paper: \"<<MediaType(Plain)>>setpagedevice\"\n"
+        "*zh_CN.MediaType CustomBond/\u7279\u79cd\u7eb8: \"<<MediaType(CustomBond)>>setpagedevice\"\n"
+        "*zh_CN.MediaType Plain/\u666e\u901a\u7eb8: \"<<MediaType(Plain)>>setpagedevice\"\n"
+        "*CloseUI: MediaType\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+
+    Json::Value optionMap;
+    Json::Value textMap;
+    PpdAdapter::BuildOptionMaps(ppd, optionMap, textMap);
+
+    const Json::Value &choices = optionMap["defaultMediaType"]["choices"];
+    EXPECT_EQ(choices["CustomBond"].asString(), "CustomBond");
+    EXPECT_EQ(choices["stationery"].asString(), "Plain");
+    EXPECT_EQ(optionMap["defaultColorMode"]["choices"]["Pantone"].asString(), "Pantone");
+    const Json::Value &colorTexts = textMap["ColorModel"];
+    EXPECT_EQ(colorTexts["default"]["Pantone"].asString(), "Pantone");
+    EXPECT_EQ(colorTexts["zh_CN"]["Pantone"].asString(), "\u4e13\u8272");
+    const Json::Value &mediaTexts = textMap["MediaType"];
+    EXPECT_EQ(mediaTexts["default"]["CustomBond"].asString(), "Bond Paper");
+    EXPECT_EQ(mediaTexts["zh_CN"]["CustomBond"].asString(), "\u7279\u79cd\u7eb8");
+    EXPECT_EQ(mediaTexts["default"]["stationery"].asString(), "Plain Paper");
+    EXPECT_EQ(mediaTexts["zh_CN"]["stationery"].asString(), "\u666e\u901a\u7eb8");
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
 HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_NoDuplexOption_SkipsMissingOptions, TestSize.Level1)
 {
     std::string content = "*PPD-Adobe: \"4.3\"\n"
