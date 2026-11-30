@@ -2986,7 +2986,7 @@ HWTEST_F(PrintSystemDataTest, ConvertPrinterCapability_CustomUtf8PageName_Saniti
     systemData->ConvertPrinterCapabilityToJson(printerCapability, capsJson);
     ASSERT_TRUE(capsJson["pageSize"].isArray());
     ASSERT_GT(capsJson["pageSize"].size(), 0u);
-    EXPECT_EQ(capsJson["pageSize"][0u]["name"].asString(), tib);   // 悬空尾删除，保留合法前缀
+    EXPECT_EQ(capsJson["pageSize"][0u]["id"].asString(), tib);      // 悬空尾在 id 字段（PAGE_SIZE_ID 即 string），出口净化保留合法前缀
     EXPECT_TRUE(Utf8IsValid(PrintJsonUtil::WriteStringUTF8(capsJson)));
 }
 
