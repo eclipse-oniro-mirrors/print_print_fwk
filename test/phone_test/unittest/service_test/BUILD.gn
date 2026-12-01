@@ -121,6 +121,7 @@ ohos_unittest("print_service_test") {
     "udmf:utd_client",
     "udmf:libudmf",
     "usb_manager:usbsrv_client",
+    "openssl:libcrypto_shared",
   ]
 
   if (cups_enable) {
