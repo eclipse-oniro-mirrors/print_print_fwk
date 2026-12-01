@@ -1045,7 +1045,11 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_OversizeResult_ReturnedInF
     std::string resultJson;
     int32_t ret = GetLocalizedStringsFromPpd(ppdPath, "zh_CN", resultJson);
     EXPECT_EQ(ret, E_PRINT_NONE);   // no 100KB business cap: full result returned
-    EXPECT_GT(resultJson.size(), 40u * 1024u);  // device-measured ~58KB; robust floor vs a hypothetical 100KB cap
+    Json::Value root;
+    ASSERT_TRUE(PrintJsonUtil::Parse(resultJson, root));
+    EXPECT_EQ(root["advanceOptions"].size(), 100u);   // 100 个选项全量返回，未中途截断
+    EXPECT_NE(resultJson.find("Opt99"), std::string::npos);
+    EXPECT_GT(resultJson.size(), 25u * 1024u);        // 体积仅作旁证：设备实测随 PPD_MAX_TEXT(81) 截断与层命中浮动(38.9KB~58KB)
     RemoveTempFile(ppdPath);
 }
 
