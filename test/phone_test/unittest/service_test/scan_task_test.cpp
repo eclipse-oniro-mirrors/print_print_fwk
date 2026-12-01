@@ -171,7 +171,14 @@ HWTEST_F(ScanTaskTest, WriteImageData_InvalidParam, TestSize.Level1)
     scanTask.picBuf_ = dummyPicBuf;
     EXPECT_EQ(scanTask.WriteImageData(dataBuffer), E_SCAN_GENERIC_FAILURE);
 
-    scanTask.pixMap_ = std::make_unique<Media::PixelMap>();
+    Media::InitializationOptions pixMapInitOpt;
+    pixMapInitOpt.size.width = 1;
+    pixMapInitOpt.size.height = 1;
+    pixMapInitOpt.alphaType = Media::AlphaType::IMAGE_ALPHA_TYPE_OPAQUE;
+    pixMapInitOpt.pixelFormat = Media::PixelFormat::RGB_888;
+    pixMapInitOpt.allocatorType = Media::AllocatorType::HEAP_ALLOC;
+    pixMapInitOpt.editable = true;
+    scanTask.pixMap_ = Media::PixelMap::Create(pixMapInitOpt);
     ASSERT_NE(scanTask.pixMap_, nullptr);
     EXPECT_EQ(scanTask.WriteImageData(dataBuffer), E_SCAN_INVALID_PARAMETER);
 }

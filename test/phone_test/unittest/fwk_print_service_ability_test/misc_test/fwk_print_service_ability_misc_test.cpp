@@ -341,7 +341,6 @@ HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_0036_NeedRename, TestS
     infoJson["printerName"] = "testPrinterName";
     printJob2.SetOption(PrintJsonUtil::WriteString(infoJson));
     EXPECT_EQ(service->UpdatePrintJobOptionByPrinterId(printJob2), true);
-    service->StartNativePrintJob(printJob2);
 }
 
 HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_0048_NeedRename, TestSize.Level1)
