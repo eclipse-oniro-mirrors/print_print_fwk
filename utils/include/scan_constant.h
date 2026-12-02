@@ -24,6 +24,7 @@ namespace OHOS::Scan {
 #define SCAN_RET_NONE
 
 constexpr int SCAN_CALL_OK = 0;
+const int32_t SCAN_API_COUNTED = 1;
 
 #define SCAN_MAX_COUNT 1000
 
