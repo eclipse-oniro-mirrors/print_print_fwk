@@ -324,14 +324,12 @@ HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_0079_NeedRename, TestS
     auto service = std::make_shared<PrintServiceAbility>(PRINT_SERVICE_ID, true);
     std::shared_ptr<PrintServiceHelper> helper = std::make_shared<PrintServiceHelper>();
     service->helper_ = helper;
-    std::string printerId = "123";
+    std::string printerId = "nonexistent_printer_0079";
     PrintJob printJob;
     Json::Value opsJson;
     opsJson["key"] = "value";
     printJob.SetPrinterId(printerId);
     printJob.SetOption(PrintJsonUtil::WriteString(opsJson));
-    auto printer = std::make_shared<PrinterInfo>();
-    PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, printer);
     auto ret = service->StartNativePrintJob(printJob);
     EXPECT_EQ(ret, E_PRINT_INVALID_PRINTER);
 }

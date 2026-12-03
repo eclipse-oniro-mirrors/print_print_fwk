@@ -34,13 +34,14 @@ HWTEST_F(PrintServiceAbilityTest, SetPrinterPreference_AddedPrinterId_NoError, T
     auto service = PrintServiceAbilityTest::CreateService();
     std::shared_ptr<PrintServiceHelper> helper = std::make_shared<PrintServiceHelper>();
     service->helper_ = helper;
-    std::string printerId = "123";
+    std::string printerId = "preference_test_printer";
     PrinterInfo info;
     info.SetPrinterId(printerId);
     PrinterPreferences preferences;
     preferences.SetBorderless(true);
     PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, info);
     EXPECT_EQ(service->SetPrinterPreference(printerId, preferences), E_PRINT_NONE);
+    PrintDataRepository::GetInstance().DeleteAddedPrinter(printerId, info.GetPrinterName());
 }
 
 HWTEST_F(
