@@ -535,6 +535,7 @@ bool UpdatePageSizeCapability(
         PRINT_HILOGW("supportedPageSizes is null");
         return false;
     }
+    CHECK_VALUE_IN_RANGE(capability->supportedPageSizesCount, 0, MAX_ARRAY_COUNT, false);
     std::string defaultPageId;
     if (defaultValue != nullptr && defaultValue->defaultPageSizeId != nullptr) {
         defaultPageId = defaultValue->defaultPageSizeId;
@@ -722,6 +723,8 @@ bool UpdateOrientationCapability(
         PRINT_HILOGW("capability or defaultValue is null");
         return false;
     }
+    CHECK_VALUE_IN_RANGE(capability->supportedOrientationsCount, 0,
+        MAX_ARRAY_COUNT, false);
     printerCap.SetPrinterAttrNameAndValue(
         "orientation-requested-default", std::to_string(defaultValue->defaultOrientation).c_str());
     if (capability->supportedOrientations != nullptr) {

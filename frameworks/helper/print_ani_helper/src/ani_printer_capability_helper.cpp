@@ -18,6 +18,7 @@
 #include "print_object_ani_util.h"
 #include "ani_printer_capability_helper.h"
 #include "print_log.h"
+#include "print_constant.h"
 #include "ani_print_page_size_helper.h"
 #include "ani_print_margin_helper.h"
 
@@ -95,6 +96,7 @@ ani_object PrinterCapabilityAniHelper::CreatePrinterCapability(ani_env *env, con
 {
     PRINT_HILOGI("enter CreatePrinterCapability");
     ani_object obj = CreateObject(env, nullptr, CLASS_NAME);
+    PRINT_CHECK_NULL_AND_RETURN_WITH_FUNC(obj, nullptr);
     SetIntProperty(env, obj, PARAM_CAPABILITY_COLORMODE, static_cast<int32_t>(cap.GetColorMode()));
     SetIntProperty(env, obj, PARAM_CAPABILITY_DUPLEXMODE, static_cast<int32_t>(cap.GetDuplexMode()));
 
@@ -134,6 +136,6 @@ ani_object PrinterCapabilityAniHelper::CreatePrinterCapability(ani_env *env, con
 
     SetStringProperty(env, obj, PARAM_CAPABILITY_OPTION, cap.GetOption());
 
-    return nullptr;
+    return obj;
 }
 }  // namespace OHOS::Print
