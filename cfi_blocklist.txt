@@ -1,3 +1,5 @@
-src:*/base/print/print_fwk/test/unittest/*
+src:*/base/print/print_fwk/test/common_test/unittest/*
+src:*/base/print/print_fwk/test/pc_test/unittest/*
+src:*/base/print/print_fwk/test/phone_test/unittest/*
 src:*/base/print/print_fwk/test/fuzztest/*
 src:*/third_party/googletest/*
