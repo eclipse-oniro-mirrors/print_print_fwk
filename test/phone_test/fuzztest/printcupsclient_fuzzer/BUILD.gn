@@ -82,6 +82,7 @@ ohos_fuzztest("PrintCupsClientFuzzTest") {
     "samgr:samgr_proxy",
     "usb_manager:usbsrv_client",
     "wifi:wifi_sdk",
+    "openssl:libcrypto_shared",
   ]
 
   if (cups_enable) {

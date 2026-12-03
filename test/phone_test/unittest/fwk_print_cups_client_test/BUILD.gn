@@ -74,6 +74,7 @@ ohos_unittest("fwk_print_cups_client_test") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
     "usb_manager:usbsrv_client",
+    "openssl:libcrypto_shared",
   ]
 
   if (cups_enable) {
