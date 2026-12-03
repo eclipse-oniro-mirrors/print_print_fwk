@@ -340,9 +340,6 @@ private:
     void UpdatePrintJobOptionWithPrinterPreferences(Json::Value &jobOptions, const PrinterPreferences &preferences,
         const PrinterUserPreferences &userPrefs);
     void UpdatePageSizeNameWithPrinterInfo(PrinterInfo &printerInfo, PrintPageSize &pageSize);
-    int32_t ValidateCustomPageSize(PrinterInfo &printerInfo, const PrintPageSize &pageSize);
-    int32_t GetCustomPageSizeRangeFromCapability(const PrinterCapability &printerCapability,
-        CustomPageSizeRange &range);
     void FillJobOptionWithPrinterInfo(const PrinterInfo &printerInfo, Json::Value &infoJson);
     void ApplyPrinterPreferencesToJob(const PrinterInfo &printerInfo, Json::Value &infoJson, PrintJob &printJob);
     int32_t ProcessVendorOptionsForPreference(const std::string &printerId, const PrinterPreferences &preferences,
