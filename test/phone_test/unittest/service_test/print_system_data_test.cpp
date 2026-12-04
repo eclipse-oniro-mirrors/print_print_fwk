@@ -1843,6 +1843,29 @@ HWTEST_F(PrintSystemDataTest, ConvertJsonToPrinterInfoTest, TestSize.Level1)
     EXPECT_FALSE(systemData->ConvertJsonToPrinterInfo(object));
 }
 
+HWTEST_F(PrintSystemDataTest, ConvertJsonToPrinterInfo_NoScheme_DefaultAuto_Test, TestSize.Level1)
+{
+    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
+    Json::Value object;
+    object["id"] = "remote_printer_id";
+    object["name"] = "RemotePrinter";
+    object["uri"] = "SN1234567890";
+    object["maker"] = "TestMaker";
+    PpdInfo ppd;
+    ppd.SetPpdInfo("TestManu", "TestNick", "Test.ppd");
+    object["selectedDriver"] = ppd.ConvertToJson();
+    Json::Value capsJson;
+    capsJson["colorMode"] = 1;
+    capsJson["duplexMode"] = 1;
+    object["capability"] = capsJson;
+
+    ASSERT_TRUE(systemData->ConvertJsonToPrinterInfo(object));
+    PrinterInfo info;
+    ASSERT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId(object["id"].asString(), info));
+    EXPECT_EQ(info.GetUri(), object["uri"].asString());
+    EXPECT_EQ(info.GetSelectedProtocol(), "auto");
+}
+
 HWTEST_F(PrintSystemDataTest, GetWebPrinterListFromSystemDataTest, TestSize.Level1)
 {
     auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();

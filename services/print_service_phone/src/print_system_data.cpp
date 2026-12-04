@@ -61,7 +61,9 @@ bool PrintSystemData::ConvertJsonToPrinterInfo(Json::Value &object)
     std::string uri;
     if (!PrintJsonUtil::FindJsonStringMember(object, "uri", uri)) {return false;}
     std::string selectedProtocol = DelayedSingleton<PrintCupsClient>::GetInstance()->getScheme(uri);
-    if (selectedProtocol.empty()) {return false;}
+    if (selectedProtocol.empty()) {
+        selectedProtocol = "auto";
+    }
     std::string maker;
     if (!PrintJsonUtil::FindJsonStringMember(object, "maker", maker)) {return false;}
     PpdInfo selectedDriver;
