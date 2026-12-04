@@ -57,7 +57,6 @@ public:
     void GetPpdOptionMapByPrinterId(const std::string &printerId, std::string &ppdOptionMap);
     void DeleteAddedPrinter(const std::string &printerId, const std::string &printerName);
     void GetAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList);
-    void GetRawAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList);
     void UpdatePrinterStatus(const std::string &printerId, PrinterStatus printerStatus);
     bool UpdatePrinterAlias(const std::string &printerId, const std::string &printerAlias);
     bool UpdatePrinterDeviceId(const std::string &printerId, const std::string &deviceId);

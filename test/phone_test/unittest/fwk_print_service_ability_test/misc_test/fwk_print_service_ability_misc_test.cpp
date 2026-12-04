@@ -66,7 +66,6 @@ HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTestPartOne_ErrorToken_Shou
     EXPECT_EQ(service->QueryAllPrintJob(historyPrintJobs), E_PRINT_NO_PERMISSION);
     std::vector<std::string> printerList;
     EXPECT_EQ(service->QueryAddedPrinter(printerList), E_PRINT_NO_PERMISSION);
-    EXPECT_EQ(service->QueryRawAddedPrinter(printerList), E_PRINT_NO_PERMISSION);
     PrinterInfo info;
     EXPECT_EQ(service->QueryPrinterInfoByPrinterId(printerId, info), E_PRINT_NO_PERMISSION);
     std::vector<std::string> keyList;
@@ -140,8 +139,6 @@ HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTestPartTwo_ErrorToken_Shou
     std::string jobId = GetDefaultJobId();
     EXPECT_EQ(service->NotifyPrintServiceEvent(jobId, event), E_PRINT_NO_PERMISSION);
     EXPECT_EQ(service->DestroyExtension(), E_PRINT_NO_PERMISSION);
-    PrinterInfo info;
-    EXPECT_EQ(service->AddRawPrinter(info), E_PRINT_NO_PERMISSION);
 }
 
 /**

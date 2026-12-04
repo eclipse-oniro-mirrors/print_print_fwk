@@ -187,7 +187,6 @@ static bool g_isFirstQueryState = false;
 static const std::string CUPS_ROOT_DIR = "/data/service/el1/public/print_service/cups";
 static const std::string DEFAULT_MAKE_MODEL = "IPP Everywhere";
 static const std::string REMOTE_PRINTER_MAKE_MODEL = "Remote Printer";
-static const std::string LOCAL_RAW_PRINTER_PPD_NAME = "Local Raw Printer";
 static const std::string PPD_INPUT_SLOT = "InputSlot";
 static const std::string PRINTER_STATE_WAITING_COMPLETE = "cups-waiting-for-job-completed";
 static const std::string PRINTER_STATE_WIFI_NOT_CONFIGURED = "wifi-not-configured-report";
@@ -1743,11 +1742,6 @@ bool PrintCupsClient::CheckPrinterMakeModel(JobParameters *jobParams, bool &driv
     while (retryCount < GET_OPTION_TIMES) {
         dest = printAbility_->GetNamedDest(CUPS_HTTP_DEFAULT, jobParams->printerName.c_str(), nullptr);
         if (dest != nullptr) {
-            if (PrintUtil::startsWith(jobParams->printerId, RAW_PPD_DRIVER)) {
-                printAbility_->FreeDests(FREE_ONE_PRINTER, dest);
-                PRINT_HILOGI("raw printer, skip check printer make and model.");
-                return true;
-            }
             const char *makeModel = cupsGetOption("printer-make-and-model", dest->num_options, dest->options);
             if (makeModel == nullptr || strcmp(makeModel, "Local Raw Printer") == 0) {
                 printAbility_->FreeDests(FREE_ONE_PRINTER, dest);
@@ -2691,10 +2685,9 @@ bool PrintCupsClient::CheckPrinterOnline(std::shared_ptr<JobMonitorParam> monito
     bool isCustomDriver = strstr(printerId.c_str(), VENDOR_CUSTOM_DRIVER.c_str()) != nullptr;
     bool isCustomizedExtension = !(PrintUtil::startsWith(printerId, SPOOLER_BUNDLE_NAME) ||
                                    PrintUtil::startsWith(printerId, VENDOR_MANAGER_PREFIX));
-    bool isRawPrinter = PrintUtil::startsWith(printerId, RAW_PPD_DRIVER);
     bool isIPPOverUsbPrinter = printerId.find(IPPOVERUSB_PREFIX) != std::string::npos;
-    if (isRawPrinter || printerId == VIRTUAL_PRINTER_ID || isCustomDriver) {
-        PRINT_HILOGI("printer is raw, virtual or custom driver printer.");
+    if (printerId == VIRTUAL_PRINTER_ID || isCustomDriver) {
+        PRINT_HILOGI("printer is virtual or custom driver printer.");
         return true;
     }
 #ifdef HAVE_SMB_PRINTER

@@ -120,11 +120,6 @@ void PrintDataRepository::GetAddedPrinterListFromSystemData(std::vector<std::str
     systemData_->GetAddedPrinterListFromSystemData(printerNameList);
 }
 
-void PrintDataRepository::GetRawAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList)
-{
-    systemData_->GetRawAddedPrinterListFromSystemData(printerNameList);
-}
-
 void PrintDataRepository::UpdatePrinterStatus(const std::string &printerId, PrinterStatus printerStatus)
 {
     systemData_->UpdatePrinterStatus(printerId, printerStatus);

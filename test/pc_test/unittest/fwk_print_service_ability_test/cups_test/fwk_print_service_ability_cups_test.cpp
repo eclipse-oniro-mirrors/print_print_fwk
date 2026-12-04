@@ -172,20 +172,6 @@ HWTEST_F(PrintServiceAbilityTest, CommitAgentPrinterDeletedUsesCommonLocalContin
 }
 #endif
 
-HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_AddRawPrinter_ServerFailure, TestSize.Level1)
-{
-    auto service = PrintServiceAbilityTest::CreateService();
-    std::shared_ptr<PrintServiceHelper> helper = std::make_shared<PrintServiceHelper>();
-    service->helper_ = helper;
-
-    PrinterInfo info;
-    info.SetPrinterId("test_printer_id");
-    info.SetUri("test_printer_uri");
-    info.SetPrinterName("test_printer_name");
-    int32_t ret = service->AddRawPrinter(info);
-    EXPECT_EQ(ret, E_PRINT_SERVER_FAILURE);
-}
-
 HWTEST_F(PrintServiceAbilityTest, RefreshPrinterInfoByPpd_InsertAddedPrinter_CapabilityUnchanged, TestSize.Level1)
 {
     auto service = PrintServiceAbilityTest::CreateService();
