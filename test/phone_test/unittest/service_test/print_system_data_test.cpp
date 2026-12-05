@@ -16,11 +16,15 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <fstream>
+#include <filesystem>
 #include <map>
 #include "printer_info.h"
 #define private public
 #include "print_system_data.h"
 #undef private
+#include "print_json_util.h"
+#include "utf8_sanitize.h"
+#include "print_cups_client.h"
 #include "print_log.h"
 #include "print_constant.h"
 
@@ -2369,6 +2373,162 @@ HWTEST_F(PrintSystemDataTest, PrintSystemData_EnterpriseState_CachedAndUsed, Tes
 
     systemData->SetEnterpriseState(false, false);
     EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("ent-001", out));
+}
+
+// UT-001（print-code-review F-001 整改）：capability JSON 出口净化。
+// custom 纸张显示名源自 libcups 80 字节截断字段（sizeChoice->text），可能带悬空 UTF-8 尾；
+// ConvertPrinterCapabilityToJson 出口须净化为合法 UTF-8（持久化 printer 文件可被严格解析）。
+HWTEST_F(PrintSystemDataTest, ConvertPrinterCapability_CustomUtf8PageName_Sanitized, TestSize.Level1)
+{
+    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
+    ASSERT_NE(systemData, nullptr);
+    std::string tib;
+    for (int i = 0; i < 26; i++) {
+        tib += "\xE0\xBD\x82";   // U+0F42，3 字节
+    }
+    const std::string dangling = tib + "\xE0\xBD";   // 27 字藏语被截到 80 字节：尾悬空前缀
+    ASSERT_EQ(dangling.size(), 80u);
+    ASSERT_FALSE(Utf8IsValid(dangling));
+
+    PrinterCapability printerCapability;
+    std::vector<PrintPageSize> pageSizeList;
+    pageSizeList.emplace_back(PrintPageSize(dangling, "custom_utf8", 1000, 1000));
+    printerCapability.SetSupportedPageSize(pageSizeList);
+
+    Json::Value capsJson;
+    systemData->ConvertPrinterCapabilityToJson(printerCapability, capsJson);
+    ASSERT_TRUE(capsJson["pageSize"].isArray());
+    ASSERT_GT(capsJson["pageSize"].size(), 0u);
+    EXPECT_EQ(capsJson["pageSize"][0u]["id"].asString(), tib);      // 悬空尾在 id 字段（PAGE_SIZE_ID 即 string），出口净化保留合法前缀
+    EXPECT_TRUE(Utf8IsValid(PrintJsonUtil::WriteStringUTF8(capsJson)));
+}
+
+HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_SkipBranches, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    // 无 capability / 驱动不存在 / PPD 内容非法：全部跳过不崩溃
+    const char *ids[] = {"pid_nocap", "pid_badppd", "pid_badcontent", "pid_bj"};
+    for (auto id : ids) {
+        PrinterInfo info;
+        info.SetPrinterId(id);
+        PpdInfo drv;
+        drv.SetPpdName(id == std::string("pid_nocap") ? "" :
+            (id == std::string("pid_bj") ? "any.ppd" : "bad.ppd"));
+        info.SetSelectedDriver(drv);
+        if (id != std::string("pid_nocap")) {
+            PrinterCapability caps;
+            caps.SetOption(id == std::string("pid_bj") ? "{invalid" : "{\"make\":\"B\"}");
+            info.SetCapability(caps);
+        }
+        systemData->InsertAddedPrinter(id, info);
+    }
+    // 创建一个非法内容的 PPD 文件
+    std::string modelDir = DelayedSingleton<PrintCupsClient>::GetInstance()->GetCurCupsModelDir();
+    std::error_code ec;
+    std::filesystem::create_directories(modelDir, ec);
+    { std::ofstream f2(modelDir + "bad.ppd"); f2 << "not a ppd"; }
+    systemData->MigratePpdAvailableLanguages();
+    // 全部跳过分支：capability 未被改写、字段未被补齐
+    for (auto id : ids) {
+        PrinterInfo out;
+        ASSERT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId(id, out));
+        if (out.HasCapability()) {
+            PrinterCapability capsOut;
+            out.GetCapability(capsOut);
+            EXPECT_EQ(capsOut.GetOption().find("ppdAvailableLanguages"), std::string::npos);
+            if (id == std::string("pid_bj")) {
+                EXPECT_EQ(capsOut.GetOption(), "{invalid");
+            }
+        } else {
+            EXPECT_EQ(id, std::string("pid_nocap"));
+        }
+    }
+    std::filesystem::remove(modelDir + "bad.ppd", ec);
+}
+
+HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_InvalidJsonOption, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    PrinterInfo infoBadJson;
+    infoBadJson.SetPrinterId("pid_badjson");
+    PpdInfo drvJson;
+    drvJson.SetPpdName("any.ppd");
+    infoBadJson.SetSelectedDriver(drvJson);
+    PrinterCapability capsBadJson;
+    capsBadJson.SetOption("{invalid json");
+    infoBadJson.SetCapability(capsBadJson);
+    systemData->InsertAddedPrinter("pid_badjson", infoBadJson);
+    systemData->MigratePpdAvailableLanguages();
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_badjson", infoBadJson));
+    PrinterCapability upJson;
+    infoBadJson.GetCapability(upJson);
+    EXPECT_EQ(upJson.GetOption(), "{invalid json");   // 未被改写
+}
+
+static bool ModelDirWritable(const std::string &dir)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream probe(dir + "probe.tmp");
+    if (!probe.is_open()) {
+        return false;
+    }
+    probe.close();
+    std::filesystem::remove(dir + "probe.tmp", ec);
+    return true;
+}
+
+HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_ModelDirSupplement, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    std::string modelDir = DelayedSingleton<PrintCupsClient>::GetInstance()->GetCurCupsModelDir();
+    if (!ModelDirWritable(modelDir)) {
+        GTEST_SKIP() << "model dir not writable";
+    }
+    std::error_code ec;
+    std::string ppdPath = modelDir + "migrate_lang.ppd";
+    {
+        std::ofstream file(ppdPath, std::ios::trunc);
+        file << "*PPD-Adobe: \"4.3\"\n*cupsLanguages: \"en zh_CN\"\n";
+    }
+    auto add = [&systemData](const std::string &id, const std::string &ppdName) {
+        PrinterInfo info;
+        info.SetPrinterId(id);
+        PpdInfo drv;
+        drv.SetPpdName(ppdName);
+        info.SetSelectedDriver(drv);
+        PrinterCapability caps;
+        caps.SetOption("{\"make\":\"T\"}");
+        info.SetCapability(caps);
+        systemData->InsertAddedPrinter(id, info);
+    };
+    // 场景1：厂商驱动（model 目录 PPD）+ capability 无字段 → 补齐
+    add("pid_mig", "migrate_lang.ppd");
+    // 场景2：auto 驱动（无驱）不在迁移范围 → 字段保持缺失
+    add("pid_auto", PPD_NAME_AUTO);
+    systemData->MigratePpdAvailableLanguages();
+    PrinterInfo updated;
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_mig", updated));
+    PrinterCapability upCaps;
+    updated.GetCapability(upCaps);
+    Json::Value upOpt;
+    ASSERT_TRUE(PrintJsonUtil::Parse(upCaps.GetOption(), upOpt));
+    const Json::Value &langs = upOpt["ppdAvailableLanguages"];
+    EXPECT_EQ(langs.size(), 2u);
+    EXPECT_EQ(langs[0].asString(), "en");
+    EXPECT_EQ(langs[1].asString(), "zh_CN");
+    std::string savedOpt = upCaps.GetOption();
+    PrinterInfo updatedAuto;
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_auto", updatedAuto));
+    PrinterCapability upCapsAuto;
+    updatedAuto.GetCapability(upCapsAuto);
+    EXPECT_EQ(upCapsAuto.GetOption(), "{\"make\":\"T\"}");
+    // 幂等：再次迁移字段不变
+    systemData->MigratePpdAvailableLanguages();
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_mig", updated));
+    updated.GetCapability(upCaps);
+    EXPECT_EQ(upCaps.GetOption(), savedOpt);
+    std::filesystem::remove(ppdPath, ec);
 }
 
 }  // namespace Print

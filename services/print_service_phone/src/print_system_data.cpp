@@ -24,8 +24,10 @@
 #include "print_util.h"
 #include "print_constant.h"
 #include "print_utils.h"
+#include "utf8_sanitize.h"
 #ifdef CUPS_ENABLE
 #include "print_cups_client.h"
+#include "print_cups_ppd.h"
 #endif  // CUPS_ENABLE
 
 namespace OHOS {
@@ -148,7 +150,6 @@ void PrintSystemData::ConvertInnerJsonToPrinterInfo(Json::Value &object, Printer
     }
 }
 
-
 bool PrintSystemData::Init()
 {
     GetAddedPrinterMap().Clear();
@@ -188,6 +189,7 @@ bool PrintSystemData::Init()
         DeleteFile(preferencesFilePath);
         DeleteFile(printerListFilePath);
     }
+    MigratePpdAvailableLanguages();
     return true;
 }
 
@@ -659,9 +661,15 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
         std::istringstream iss(options);
         if (!PrintJsonUtil::ParseFromStream(iss, capsJson["options"])) {
             PRINT_HILOGE("json accept capability options fail");
+            Utf8Sanitize(capsJson, "capability-json");   // review: partial tree still exits
             return;
         }
     }
+    // D5 (review F-001): the capability JSON also carries PPD-derived strings that
+    // bypass the print_cups_ppd.cpp exits -- notably custom page-size display names built
+    // from sizeChoice->text (libcups 80-byte-truncated field). Sanitize this exit too so
+    // the persisted printer/capability JSON is always valid UTF-8.
+    Utf8Sanitize(capsJson, "capability-json");
 }
 
 void PrintSystemData::ConvertPrintResolutionToJson(PrinterCapability &printerCapability, Json::Value &capsJson)
@@ -1408,6 +1416,47 @@ std::string PrintSystemData::ParseDefaultPageSizeId(const PrinterCapability &cap
         }
     }
     return supportedPageSize[0].GetId();
+}
+
+void PrintSystemData::MigratePpdAvailableLanguages()
+{
+    for (const auto &printerId : QueryAddedPrinterIdList()) {
+        PrinterInfo printerInfo;
+        if (!QueryAddedPrinterInfoByPrinterId(printerId, printerInfo) || !printerInfo.HasCapability()) {
+            continue;
+        }
+        PrinterCapability printerCaps;
+        printerInfo.GetCapability(printerCaps);
+        Json::Value optionJson;
+        if (!PrintJsonUtil::Parse(printerCaps.GetOption(), optionJson) ||
+            optionJson.isMember("ppdAvailableLanguages")) {
+            continue;  // field present or unparsable option: idempotent skip
+        }
+        PpdInfo ppdInfo;
+        printerInfo.GetSelectedDriver(ppdInfo);
+        std::string ppdName = ppdInfo.GetPpdName();
+        if (ppdName.empty() || ppdName == PPD_NAME_AUTO) {
+            continue;  // driverless/auto out of scope: no vendor PPD migration (yet)
+        }
+        auto cupsClient = DelayedSingleton<PrintCupsClient>::GetInstance();
+        if (cupsClient == nullptr) {
+            PRINT_HILOGE("cups client unavailable, stop migration");
+            return;
+        }
+        std::string resolvedPath;
+        if (!PrintUtils::ResolveAndValidatePath(cupsClient->GetCurCupsModelDir() + ppdName, resolvedPath)) {
+            continue;  // no such model PPD: absence stays the trigger, retried next boot
+        }
+        Json::Value langs;
+        if (!QueryPpdAvailableLanguagesFromFile(resolvedPath, langs)) {
+            continue;
+        }
+        optionJson["ppdAvailableLanguages"] = langs;
+        printerCaps.SetOption(PrintJsonUtil::WriteString(optionJson));
+        printerInfo.SetCapability(printerCaps);
+        InsertAddedPrinter(printerId, printerInfo);
+        SavePrinterFile(printerId);
+    }
 }
 
 bool PrintSystemData::CheckPrinterVersionFile()

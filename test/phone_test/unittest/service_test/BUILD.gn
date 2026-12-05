@@ -24,6 +24,7 @@ ohos_unittest("print_service_test") {
     "mock",
     "../../common_test/unittest/fwk_inner_napi_test/mock",
     "${print_path}/frameworks/innerkitsimpl/print_impl/include",
+    "${print_path}/frameworks/ohprint/include",
     "${print_path}/frameworks/models/print_models/include",
     "${print_path}/features/print_failure_ai_notifier/include",
     "${print_path}/services/print_service_phone/include",
@@ -113,6 +114,7 @@ ohos_unittest("print_service_test") {
     "jsoncpp:jsoncpp",
     "napi:ace_napi",
     "node:node_header_notice",
+    "os_account:os_account_innerkits",
     "libuv:uv",
     "resource_management:global_resmgr",
     "safwk:system_ability_fwk",
@@ -147,7 +149,6 @@ ohos_unittest("print_service_test") {
   }
 
   if (print_fwk_feature_print_failure_ai_notifier) {
-    external_deps += [ "os_account:os_account_innerkits" ]
     sources += [
       "${_test_path}/unittest/service_test/print_failure_ai_notifier_test.cpp",
       "${_test_path}/unittest/service_test/print_notification_builder_test.cpp",

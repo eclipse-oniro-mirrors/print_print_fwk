@@ -26,8 +26,7 @@
 namespace OHOS::Print {
 int32_t QueryPrinterCapabilityFromPPDFile(PrinterCapability &printerCaps, const std::string &ppdName);
 
-const char *GetCNFromPpdAttr(ppd_file_t *ppd, const char *keyword, const char *choice,
-    const char *defaultText);
+const char *GetCNFromPpdAttr(ppd_file_t *ppd, const char *keyword, const char *choice);
 // 从指定 PPD 文件路径解析能力（本地 PPD 无 bundle 归属，跳过 ValidateAndClearVendorAbility）
 int32_t QueryPrinterCapabilityFromPpdPath(PrinterCapability &printerCaps, const std::string &ppdFilePath);
 

@@ -24,6 +24,7 @@
 #include "print_system_data.h"
 #undef private
 #include "print_json_util.h"
+#include "utf8_sanitize.h"
 #include "print_log.h"
 #include "print_constant.h"
 #include "print_cups_client.h"
@@ -118,12 +119,27 @@ HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_InvalidJsonOption, Te
     EXPECT_EQ(upJson.GetOption(), "{invalid json");   // 未被改写
 }
 
+static bool ModelDirWritable(const std::string &dir)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream probe(dir + "probe.tmp");
+    if (!probe.is_open()) {
+        return false;
+    }
+    probe.close();
+    std::filesystem::remove(dir + "probe.tmp", ec);
+    return true;
+}
+
 HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_ModelDirSupplement, TestSize.Level1)
 {
     auto systemData = std::make_shared<PrintSystemData>();
     std::string modelDir = DelayedSingleton<PrintCupsClient>::GetInstance()->GetCurCupsModelDir();
+    if (!ModelDirWritable(modelDir)) {
+        GTEST_SKIP() << "model dir not writable";
+    }
     std::error_code ec;
-    std::filesystem::create_directories(modelDir, ec);
     std::string ppdPath = modelDir + "migrate_lang.ppd";
     {
         std::ofstream file(ppdPath, std::ios::trunc);
@@ -2959,6 +2975,34 @@ HWTEST_F(PrintSystemDataTest, PrintSystemData_EnterpriseState_CachedAndUsed, Tes
 
     systemData->SetEnterpriseState(false, false);
     EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("ent-001", out));
+}
+
+// UT-001（print-code-review F-001 整改）：capability JSON 出口净化。
+// custom 纸张显示名源自 libcups 80 字节截断字段（sizeChoice->text），可能带悬空 UTF-8 尾；
+// ConvertPrinterCapabilityToJson 出口须净化为合法 UTF-8（持久化 printer 文件可被严格解析）。
+HWTEST_F(PrintSystemDataTest, ConvertPrinterCapability_CustomUtf8PageName_Sanitized, TestSize.Level1)
+{
+    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
+    ASSERT_NE(systemData, nullptr);
+    std::string tib;
+    for (int i = 0; i < 26; i++) {
+        tib += "\xE0\xBD\x82";   // U+0F42，3 字节
+    }
+    const std::string dangling = tib + "\xE0\xBD";   // 27 字藏语被截到 80 字节：尾悬空前缀
+    ASSERT_EQ(dangling.size(), 80u);
+    ASSERT_FALSE(Utf8IsValid(dangling));
+
+    PrinterCapability printerCapability;
+    std::vector<PrintPageSize> pageSizeList;
+    pageSizeList.emplace_back(PrintPageSize(dangling, "custom_utf8", 1000, 1000));
+    printerCapability.SetSupportedPageSize(pageSizeList);
+
+    Json::Value capsJson;
+    systemData->ConvertPrinterCapabilityToJson(printerCapability, capsJson);
+    ASSERT_TRUE(capsJson["pageSize"].isArray());
+    ASSERT_GT(capsJson["pageSize"].size(), 0u);
+    EXPECT_EQ(capsJson["pageSize"][0u]["id"].asString(), tib);      // 悬空尾在 id 字段（PAGE_SIZE_ID 即 string），出口净化保留合法前缀
+    EXPECT_TRUE(Utf8IsValid(PrintJsonUtil::WriteStringUTF8(capsJson)));
 }
 
 }  // namespace Print

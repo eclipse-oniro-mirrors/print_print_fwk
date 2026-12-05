@@ -24,6 +24,7 @@
 #include "print_util.h"
 #include "print_constant.h"
 #include "print_utils.h"
+#include "utf8_sanitize.h"
 #ifdef CUPS_ENABLE
 #include "print_cups_client.h"
 #include "print_cups_ppd.h"
@@ -940,9 +941,15 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
         std::istringstream iss(options);
         if (!PrintJsonUtil::ParseFromStream(iss, capsJson["options"])) {
             PRINT_HILOGE("json accept capability options fail");
+            Utf8Sanitize(capsJson, "capability-json");   // review: partial tree still exits
             return;
         }
     }
+    // D5 (review F-001): the capability JSON also carries PPD-derived strings that
+    // bypass the print_cups_ppd.cpp exits -- notably custom page-size display names built
+    // from sizeChoice->text (libcups 80-byte-truncated field). Sanitize this exit too so
+    // the persisted printer/capability JSON is always valid UTF-8.
+    Utf8Sanitize(capsJson, "capability-json");
 }
 
 void PrintSystemData::ConvertVendorAbilityToJson(PrinterCapability &printerCapability, Json::Value &capsJson)
