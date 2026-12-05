@@ -1353,18 +1353,13 @@ int32_t PrintServiceAbility::GetPrinterLocalizedStrings(const std::string &print
     ManualStart();
     PRINT_HILOGI("GetPrinterLocalizedStrings in. printerId=%{private}s, language=%{private}s",
         printerId.c_str(), language.c_str());
-    std::string normalizedLanguage;
-    if (!NormalizePpdLanguage(language, normalizedLanguage)) {
-        PRINT_HILOGE("GetPrinterLocalizedStrings invalid language parameter");
-        return E_PRINT_INVALID_PARAMETER;
-    }
     std::string resolvedPpdFilePath;
     int32_t ret = GetPpdFilePathByPrinterId(printerId, resolvedPpdFilePath);
     if (ret != E_PRINT_NONE) {
         PRINT_HILOGE("GetPpdFilePathByPrinterId failed, ret=%{public}d", ret);
         return ret;
     }
-    ret = GetLocalizedStringsFromPpd(resolvedPpdFilePath, normalizedLanguage, resultJson);
+    ret = GetLocalizedStringsFromPpd(resolvedPpdFilePath, language, resultJson);
     PRINT_HILOGI("GetPrinterLocalizedStrings done, ret=%{public}d, size=%{public}zu",
         ret, resultJson.size());
     return ret;

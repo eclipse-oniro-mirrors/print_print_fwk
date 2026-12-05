@@ -17,6 +17,8 @@
 #include "print_service_converter.h"
 #include "print_log.h"
 #include <algorithm>
+#include <map>
+#include <vector>
 #include <sstream>
 #include <cctype>
 #include "utf8_sanitize.h"
@@ -227,13 +229,14 @@ static const std::map<const std::string, const std::string> MAP_CUPS_OPTNAME_TO_
 // Immutable query context: PPD handle + target language, created once per query.
 struct PpdLocale {
     ppd_file_t *ppd;
-    std::string language;
+    std::string language;   // caller's tag verbatim: response "language" field + layer keys
+    std::string llCC;       // resolved attribute prefix: _ppdLocalizedAttr lookups only
 };
 
 static const char *GetLocalizedText(const PpdLocale &ctx, const char *keyword,
     const char *spec, bool &hasTranslation)
 {
-    ppd_attr_t *locattr = _ppdLocalizedAttr(ctx.ppd, keyword, spec, ctx.language.c_str());
+    ppd_attr_t *locattr = _ppdLocalizedAttr(ctx.ppd, keyword, spec, ctx.llCC.c_str());
     if (locattr == nullptr || locattr->text[0] == '\0') {
         hasTranslation = false;
         return "";
@@ -679,8 +682,57 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
     PRINT_HILOGD("NormalizePpdLanguage out ok: %{public}s", language.c_str());
     return true;
 }
+/* Candidate chain: exact normalized form, then base language (ll) for
+   generic-declaration lines. No alias inference (e.g. zh_HK->zh_TW) by design:
+   ppdAvailableLanguages is the single source of truth; apps query with a
+   value taken from that list, the framework never rewrites language intent. */
+static void BuildLangCandidates(const std::string &norm, std::vector<std::string> &cands)
+{
+    cands.push_back(norm);
+    if (norm.size() > 2 && norm[2] == '_') {
+        cands.push_back(norm.substr(0, 2));
+    }
+}
 
-static bool LanguageInCupsList(ppd_file_t *ppd, const std::string &normalizedLanguage)
+/* Map normalized language -> actual localized attribute prefix found in attrs
+   (attribute names are stored as "ll[_CC].Keyword", case-sensitive lookups). */
+static void BuildAttrPrefixMap(ppd_file_t *ppd, std::map<std::string, std::string> &byNorm)
+{
+    for (void *item = cupsArrayFirst(ppd->attrs); item != nullptr;
+        item = cupsArrayNext(ppd->attrs)) {
+        ppd_attr_t *attr = static_cast<ppd_attr_t *>(item);
+        const char *dot = strchr(attr->name, '.');
+        if (dot == nullptr) {
+            continue;
+        }
+        size_t plen = static_cast<size_t>(dot - attr->name);
+        if (plen != 2 && plen != 5) {
+            continue;
+        }
+        std::string prefix(attr->name, plen);
+        std::string norm;
+        if (NormalizePpdLanguage(prefix, norm) && !byNorm.count(norm)) {
+            byNorm[norm] = prefix;
+        }
+    }
+}
+
+/* First candidate with an actual attribute prefix wins; fallback keeps the
+   normalized form (list-declared but line-less -> "" placeholder response). */
+static std::string ResolveLangPrefix(const std::vector<std::string> &cands,
+    const std::map<std::string, std::string> &byNorm, const std::string &norm)
+{
+    for (const auto &c : cands) {
+        auto it = byNorm.find(c);
+        if (it != byNorm.end()) {
+            return it->second;
+        }
+    }
+    return norm;
+}
+
+
+static bool LanguageInCupsList(ppd_file_t *ppd, const std::vector<std::string> &cands)
 {
     ppd_attr_t *attr = ppdFindAttr(ppd, CUPS_LANGUAGES_KEYWORD, nullptr);
     if (attr == nullptr || attr->value == nullptr || strlen(attr->value) > SUPPORTED_LANGUAGES_MAX_VALUE_LEN) {
@@ -696,7 +748,8 @@ static bool LanguageInCupsList(ppd_file_t *ppd, const std::string &normalizedLan
             break;
         }
         std::string norm;
-        if (NormalizePpdLanguage(token, norm) && norm == normalizedLanguage) {
+        if (NormalizePpdLanguage(token, norm) &&
+            std::find(cands.begin(), cands.end(), norm) != cands.end()) {
             return true;
         }
     }
@@ -938,30 +991,36 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
     const std::string &language, std::string &resultJson)
 {
     resultJson.clear();
-    // Entry contract: normalize first (idempotent for SA-already-normalized input),
-    // so every caller of this library function shares one input tolerance
+    // Entry contract: caller tag stays verbatim (echoed as response key); normalization
+    // is internal, feeding the candidate chain exact -> remap -> base-language fallback,
+    // resolved against actual localized attribute prefixes (case-faithful lookups).
     std::string normalizedLanguage;
     if (!NormalizePpdLanguage(language, normalizedLanguage)) {
         PRINT_HILOGE("GetLocalizedStringsFromPpd invalid language format");
         return E_PRINT_INVALID_PARAMETER;
     }
+    std::vector<std::string> langCands;
+    BuildLangCandidates(normalizedLanguage, langCands);
     ppd_file_t *ppd = _ppdOpenFile(resolvedPpdFilePath.c_str(), _PPD_LOCALIZATION_ALL);
     if (ppd == nullptr) {
         PRINT_HILOGE("Open PPD file failed");
         return E_PRINT_FILE_IO;
     }
-    if (!LanguageInCupsList(ppd, normalizedLanguage)) {
-        PRINT_HILOGE("Language not in cupsLanguages list, language: %{public}s", normalizedLanguage.c_str());
+    if (!LanguageInCupsList(ppd, langCands)) {
+        PRINT_HILOGE("Language not in cupsLanguages list, language: %{private}s", language.c_str());
         ppdClose(ppd);
         return E_PRINT_INVALID_PARAMETER;
     }
+    std::map<std::string, std::string> prefixByNorm;
+    BuildAttrPrefixMap(ppd, prefixByNorm);
+    std::string langPrefix = ResolveLangPrefix(langCands, prefixByNorm, normalizedLanguage);
     ppd->cache = _ppdCacheCreateWithPPD(ppd);
     if (ppd->cache == nullptr) {
         PRINT_HILOGE("PPDCacheCreateWithPPD failed");
         ppdClose(ppd);
         return E_PRINT_FILE_IO;
     }
-    PpdLocale ctx = {ppd, normalizedLanguage};
+    PpdLocale ctx = {ppd, language, langPrefix};
     LocalizedResultParts parts;
     bool hasTranslation = false;
     BuildLocalizedAdvanceOptions(ctx, parts.advanceOptJs, hasTranslation);
@@ -969,10 +1028,10 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
     BuildLocalizedMediaTypeMap(ctx, parts.mediaTypeMap, hasTranslation);
     ppdClose(ppd);
     if (!hasTranslation) {
-        PRINT_HILOGI("No translation found for language: %{public}s", normalizedLanguage.c_str());
+        PRINT_HILOGI("No translation found for language: %{private}s", language.c_str());
         return E_PRINT_NONE;
     }
-    return BuildLocalizedResultJson(normalizedLanguage, parts, resultJson);
+    return BuildLocalizedResultJson(language, parts, resultJson);
 }
 
 int32_t QueryPrinterCapabilityFromPPDFile(PrinterCapability &printerCaps, const std::string &ppdFilePath)
