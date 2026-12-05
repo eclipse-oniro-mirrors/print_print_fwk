@@ -683,15 +683,14 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
     PRINT_HILOGD("NormalizePpdLanguage out ok: %{public}s", language.c_str());
     return true;
 }
-/* Candidate chain: exact normalized form, then base language (ll) for
-   generic-declaration lines. No alias inference by design:
-   ppdAvailableLanguages is the single source of truth; apps query with a
-   value taken from that list, the framework never rewrites language intent. */
+/* Build candidate prefixes for localized-attribute lookup: the normalized
+   language itself, then its base language (ll) when a region part exists,
+   matching CUPS generic declaration lines (Keyword.ll). */
 static void BuildLangCandidates(const std::string &norm, std::vector<std::string> &cands)
 {
     cands.push_back(norm);
-    if (norm.size() > 2 && norm[2] == '_') {
-        cands.push_back(norm.substr(0, 2));
+    if (norm.size() > PPD_LANGUAGE_SEG_LEN && norm[PPD_LANGUAGE_SEG_LEN] == '_') {
+        cands.push_back(norm.substr(0, PPD_LANGUAGE_SEG_LEN));
     }
 }
 

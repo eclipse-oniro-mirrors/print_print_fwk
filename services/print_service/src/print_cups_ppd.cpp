@@ -577,11 +577,11 @@ void ParseCustomPageSizeFromPpd(ppd_file_t *ppd, Json::Value &options)
     ppd_size_t maxSize;
 
     if (ppdPageSizeLimits(ppd, &minSize, &maxSize)) {
-        constexpr double POINT_PER_INCH = 72.0;
-        double minW = round(minSize.width * ONE_THOUSAND_INCH / POINT_PER_INCH);
-        double maxW = round(maxSize.width * ONE_THOUSAND_INCH / POINT_PER_INCH);
-        double minH = round(minSize.length * ONE_THOUSAND_INCH / POINT_PER_INCH);
-        double maxH = round(maxSize.length * ONE_THOUSAND_INCH / POINT_PER_INCH);
+        constexpr double pointPerInch = 72.0;
+        double minW = round(minSize.width * ONE_THOUSAND_INCH / pointPerInch);
+        double maxW = round(maxSize.width * ONE_THOUSAND_INCH / pointPerInch);
+        double minH = round(minSize.length * ONE_THOUSAND_INCH / pointPerInch);
+        double maxH = round(maxSize.length * ONE_THOUSAND_INCH / pointPerInch);
         if (!isfinite(minW) || minW < 0 || minW > UINT32_MAX ||
             !isfinite(maxW) || maxW < 0 || maxW > UINT32_MAX ||
             !isfinite(minH) || minH < 0 || minH > UINT32_MAX ||
@@ -763,15 +763,14 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
     PRINT_HILOGD("NormalizePpdLanguage out ok: %{public}s", language.c_str());
     return true;
 }
-/* Candidate chain: exact normalized form, then base language (ll) for
-   generic-declaration lines. No alias inference by design:
-   ppdAvailableLanguages is the single source of truth; apps query with a
-   value taken from that list, the framework never rewrites language intent. */
+/* Build candidate prefixes for localized-attribute lookup: the normalized
+   language itself, then its base language (ll) when a region part exists,
+   matching CUPS generic declaration lines (Keyword.ll). */
 static void BuildLangCandidates(const std::string &norm, std::vector<std::string> &cands)
 {
     cands.push_back(norm);
-    if (norm.size() > 2 && norm[2] == '_') {
-        cands.push_back(norm.substr(0, 2));
+    if (norm.size() > PPD_LANGUAGE_SEG_LEN && norm[PPD_LANGUAGE_SEG_LEN] == '_') {
+        cands.push_back(norm.substr(0, PPD_LANGUAGE_SEG_LEN));
     }
 }
 
