@@ -1063,6 +1063,8 @@ static int32_t BuildLocalizedResultJson(const std::string &language,
 // language against cupsLanguages list, builds JSON from inline attributes only.
 bool QueryPpdAvailableLanguagesFromFile(const std::string &resolvedPpdFilePath, Json::Value &langs)
 {
+    /* DEFAULT view is sufficient here: only the non-localized cupsLanguages
+       attribute is read; localized (ll.) lines are irrelevant to this query. */
     if (resolvedPpdFilePath.empty()) {
         PRINT_HILOGW("ppd file path is empty");
         return false;
@@ -1123,12 +1125,11 @@ static int32_t QueryPrinterCapabilityFromPpdPathInternal(const std::string &ppdF
     bool hasVendorBundleContext, const std::string &ppdName)
 {
     PRINT_HILOGI("QueryPrinterCapabilityFromPpdPathInternal start %{private}s", ppdFilePath.c_str());
-    char *locale = setlocale(LC_ALL, "zh_CN.UTF-8");
-    if (locale == nullptr) {
-        PRINT_HILOGE("setlocale fail");
-        return E_PRINT_FILE_IO;
-    }
-    ppd_file_t *ppd = ppdOpenFile(ppdFilePath.c_str());
+    /* 与按需查询同视图：ALL 装载全部本地化属性行，_ppdLocalizedAttr 以显式
+     * ll_CC 查询、不依赖进程 locale；本地化行以 ll. 前缀独立存于 attrs，
+     * 不写回 option/choice 文本，default 层无污染。替代 setlocale 侧信道
+     * （进程全局态、无 zh locale 设备 setlocale 与 _ppdOpen 双重硬失败）。*/
+    ppd_file_t *ppd = _ppdOpenFile(ppdFilePath.c_str(), _PPD_LOCALIZATION_ALL);
     if (ppd == nullptr) {
         PRINT_HILOGE("Open PPD file failed");
         return E_PRINT_FILE_IO;
