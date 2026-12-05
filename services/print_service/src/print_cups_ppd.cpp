@@ -428,9 +428,15 @@ void ParseDuplexModeAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printe
     printerCaps.SetPrinterAttrNameAndValue("sides-default", std::to_string(value).c_str());
 }
 
-bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption, _ppd_cache_t *ppdCache,
-    Json::Value &jsonArrayDefaultLanguage, Json::Value &jsonArrayCNLanguage,
-    Json::Value &jsonArrayOld, std::vector<std::string> &supportedMediaTypeList)
+struct MediaTypeParseResult {
+    Json::Value defaultLanguage;
+    Json::Value cnLanguage;
+    Json::Value legacy;   // compatible with Spooler USB
+    std::vector<std::string> supported;
+};
+
+bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption,
+    _ppd_cache_t *ppdCache, MediaTypeParseResult &result)
 {
     if (ppdCache->types == nullptr) {
         PRINT_HILOGE("ppdCache types is nullptr!");
@@ -446,12 +452,11 @@ bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption, _ppd_cache_
             PRINT_HILOGE("typeChoice is nullptr!");
             return false;
         }
-        jsonArrayDefaultLanguage[ppdCache->types[i].pwg] = typeChoice->text;
-        jsonArrayCNLanguage[ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
+        result.defaultLanguage[ppdCache->types[i].pwg] = typeChoice->text;
+        result.cnLanguage[ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
             typeChoice->choice);
-        // compatible with Spooler USB
-        jsonArrayOld.append(ppdCache->types[i].pwg);
-        supportedMediaTypeList.emplace_back(std::string(ppdCache->types[i].pwg));
+        result.legacy.append(ppdCache->types[i].pwg);
+        result.supported.emplace_back(std::string(ppdCache->types[i].pwg));
     }
     return true;
 }
@@ -496,19 +501,14 @@ void ParseMediaTypeAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerC
     }
     _ppd_cache_t *ppdCache = ppd->cache;
     Json::Value jsonArray;
-    Json::Value jsonArrayDefaultLanguage;
-    Json::Value jsonArrayCNLanguage;
-    // compatible with Spooler USB
-    Json::Value jsonArrayOld;
-    std::vector<std::string> supportedMediaTypeList;
-    if (!FillMediaTypeEntries(ppd, typeOption, ppdCache, jsonArrayDefaultLanguage,
-        jsonArrayCNLanguage, jsonArrayOld, supportedMediaTypeList)) {
+    MediaTypeParseResult mediaResult;
+    if (!FillMediaTypeEntries(ppd, typeOption, ppdCache, mediaResult)) {
         return;
     }
-    jsonArray["default"] = jsonArrayDefaultLanguage;
-    jsonArray["zh_CN"] = jsonArrayCNLanguage;
-    printerCaps.SetSupportedMediaType(supportedMediaTypeList);
-    ApplyMediaTypeAttributes(printerCaps, supportedMediaTypeList, jsonArray, jsonArrayOld);
+    jsonArray["default"] = mediaResult.defaultLanguage;
+    jsonArray["zh_CN"] = mediaResult.cnLanguage;
+    printerCaps.SetSupportedMediaType(mediaResult.supported);
+    ApplyMediaTypeAttributes(printerCaps, mediaResult.supported, jsonArray, mediaResult.legacy);
     SetMediaTypeDefault(printerCaps, ppdCache, typeOption);
 }
 
