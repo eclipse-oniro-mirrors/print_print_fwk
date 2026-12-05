@@ -578,11 +578,11 @@ void ParseCustomPageSizeFromPpd(ppd_file_t *ppd, Json::Value &options)
     ppd_size_t maxSize;
 
     if (ppdPageSizeLimits(ppd, &minSize, &maxSize)) {
-        constexpr double pointPerInch = 72.0;
-        double minW = round(minSize.width * ONE_THOUSAND_INCH / pointPerInch);
-        double maxW = round(maxSize.width * ONE_THOUSAND_INCH / pointPerInch);
-        double minH = round(minSize.length * ONE_THOUSAND_INCH / pointPerInch);
-        double maxH = round(maxSize.length * ONE_THOUSAND_INCH / pointPerInch);
+        constexpr double POINT_PER_INCH = 72.0;
+        double minW = round(minSize.width * ONE_THOUSAND_INCH / POINT_PER_INCH);
+        double maxW = round(maxSize.width * ONE_THOUSAND_INCH / POINT_PER_INCH);
+        double minH = round(minSize.length * ONE_THOUSAND_INCH / POINT_PER_INCH);
+        double maxH = round(maxSize.length * ONE_THOUSAND_INCH / POINT_PER_INCH);
         if (!isfinite(minW) || minW < 0 || minW > UINT32_MAX ||
             !isfinite(maxW) || maxW < 0 || maxW > UINT32_MAX ||
             !isfinite(minH) || minH < 0 || minH > UINT32_MAX ||
