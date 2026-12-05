@@ -123,6 +123,7 @@ constexpr unsigned int SUPPORTED_LANGUAGES_MAX_COUNT = 64;
 constexpr size_t PPD_LANGUAGE_MAX_INPUT_LEN = 32;
 constexpr size_t PPD_LANGUAGE_SEG_LEN = 2;
 constexpr size_t PPD_LANGUAGE_SCRIPT_LEN = 4;    // script segment (Hans, Hant, Latn...)
+constexpr size_t PPD_LANGUAGE_FULL_TAG_LEN = 5;   // ll_CC form, e.g. zh_CN
 constexpr size_t PPD_LANGUAGE_SEG_BUF_SIZE = 8;  // segment char buffer (max segment + NUL)
 
 const std::vector<std::string> baseOptionStr = {
@@ -789,7 +790,7 @@ static void BuildAttrPrefixMap(ppd_file_t *ppd, std::map<std::string, std::strin
             continue;
         }
         size_t plen = static_cast<size_t>(dot - attr->name);
-        if (plen != 2 && plen != 5) {
+        if (plen != PPD_LANGUAGE_SEG_LEN && plen != PPD_LANGUAGE_FULL_TAG_LEN) {
             continue;
         }
         std::string prefix(attr->name, plen);
