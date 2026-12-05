@@ -429,8 +429,7 @@ void ParseDuplexModeAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printe
 }
 
 struct MediaTypeParseResult {
-    Json::Value defaultLanguage;
-    Json::Value cnLanguage;
+    Json::Value map;      // {"default": {...}, "zh_CN": {...}}，原位构建免组装拷贝
     Json::Value legacy;   // compatible with Spooler USB
     std::vector<std::string> supported;
 };
@@ -452,8 +451,8 @@ bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption,
             PRINT_HILOGE("typeChoice is nullptr!");
             return false;
         }
-        result.defaultLanguage[ppdCache->types[i].pwg] = typeChoice->text;
-        result.cnLanguage[ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
+        result.map["default"][ppdCache->types[i].pwg] = typeChoice->text;
+        result.map["zh_CN"][ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
             typeChoice->choice);
         result.legacy.append(ppdCache->types[i].pwg);
         result.supported.emplace_back(std::string(ppdCache->types[i].pwg));
@@ -500,15 +499,12 @@ void ParseMediaTypeAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerC
         return;
     }
     _ppd_cache_t *ppdCache = ppd->cache;
-    Json::Value jsonArray;
     MediaTypeParseResult mediaResult;
     if (!FillMediaTypeEntries(ppd, typeOption, ppdCache, mediaResult)) {
         return;
     }
-    jsonArray["default"] = mediaResult.defaultLanguage;
-    jsonArray["zh_CN"] = mediaResult.cnLanguage;
     printerCaps.SetSupportedMediaType(mediaResult.supported);
-    ApplyMediaTypeAttributes(printerCaps, mediaResult.supported, jsonArray, mediaResult.legacy);
+    ApplyMediaTypeAttributes(printerCaps, mediaResult.supported, mediaResult.map, mediaResult.legacy);
     SetMediaTypeDefault(printerCaps, ppdCache, typeOption);
 }
 
