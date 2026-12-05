@@ -667,7 +667,7 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
             segIdx = 0;
             seg[0] = '\0';
             seg[1] = '\0';
-        } else if (isalpha(static_cast<unsigned char>(c))) {
+        } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
             if (segIdx < PPD_LANGUAGE_SEG_BUF_SIZE - 1) {
                 seg[segIdx++] = c;
             } else {
@@ -722,7 +722,8 @@ static void BuildAttrPrefixMap(ppd_file_t *ppd, std::map<std::string, std::strin
 }
 
 /* First candidate with an actual attribute prefix wins; fallback keeps the
-   normalized form (list-declared but line-less -> "" placeholder response). */
+   normalized form. When no attribute line matches any candidate, each channel
+   applies its own miss-placeholder rule. */
 static std::string ResolveLangPrefix(const std::vector<std::string> &cands,
     const std::map<std::string, std::string> &byNorm, const std::string &norm)
 {
@@ -734,7 +735,6 @@ static std::string ResolveLangPrefix(const std::vector<std::string> &cands,
     }
     return norm;
 }
-
 
 static bool LanguageInCupsList(ppd_file_t *ppd, const std::vector<std::string> &cands)
 {

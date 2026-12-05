@@ -1353,6 +1353,11 @@ int32_t PrintServiceAbility::GetPrinterLocalizedStrings(const std::string &print
     ManualStart();
     PRINT_HILOGI("GetPrinterLocalizedStrings in. printerId=%{private}s, language=%{private}s",
         printerId.c_str(), language.c_str());
+    std::string langCheck;
+    if (!NormalizePpdLanguage(language, langCheck)) {
+        PRINT_HILOGE("GetPrinterLocalizedStrings invalid language format");
+        return E_PRINT_INVALID_PARAMETER;
+    }
     std::string resolvedPpdFilePath;
     int32_t ret = GetPpdFilePathByPrinterId(printerId, resolvedPpdFilePath);
     if (ret != E_PRINT_NONE) {

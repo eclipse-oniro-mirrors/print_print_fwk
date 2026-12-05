@@ -972,10 +972,7 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_LangTagEchoedVerbatim, Tes
         "*cupsLanguages: \"en zh_CN\"\n") +
         "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
         "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
-        "*zh_CN.Finishing None/\u5f69\u8272: \"\"\n*CloseUI: Finishing\n" +
-        "*OpenUI ColorModel: PickOne\n*OrderDependency: 25 AnySetup ColorModel\n"
-        "*DefaultColorModel: RGB\n*ColorModel RGB/Color: \"\"\n"
-        "*zh_CN.ColorModel RGB/\u5f69\u8272: \"\"\n*CloseUI: ColorModel\n";
+        "*zh_CN.Finishing None/\u5f69\u8272: \"\"\n*CloseUI: Finishing\n"";
     std::string ppdPath = CreateTempPpdFile(content);
     Json::Value root = QueryOk(ppdPath, "zh-Hans-CN");
     EXPECT_EQ(root["language"].asString(), "zh-Hans-CN");   // 回显调用方原文
@@ -1046,6 +1043,63 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_BaseLanguageFallback, Test
     RemoveTempFile(ppdPath);
 }
 
+HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_CupsBuiltinAliasPreserved, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"zh_HK\"\n") +
+        "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
+        "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
+        "*zh_TW.Finishing None/\u7e41\u9ad4\u503c: \"\"\n*CloseUI: Finishing\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    // 裁决：框架层不做别名推断；CUPS 查找函数内置的 zh_HK->zh_TW 历史兼容
+    // 兜底作为三方库行为保留——错位 PPD 下列表语言可拿别名行译文，键仍为原文
+    Json::Value root = QueryOk(ppdPath, "zh-HK");
+    EXPECT_EQ(root["language"].asString(), "zh-HK");
+    const Json::Value &fin = FindAdvanceOption(root, "Finishing");
+    ASSERT_TRUE(fin["choice"].isMember("zh-HK"));
+    EXPECT_EQ(fin["choice"]["zh-HK"]["None"].asString(), "\u7e41\u9ad4\u503c");
+    RemoveTempFile(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_ExactPrefixWins, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"zh zh_CN\"\n") +
+        "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
+        "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
+        "*zh.Finishing None/\u7f29\u5199: \"\"\n"
+        "*zh_CN.Finishing None/\u7cbe\u786e\u503c: \"\"\n*CloseUI: Finishing\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    Json::Value root = QueryOk(ppdPath, "zh-CN");   // 候选链 exact 优先于 base
+    const Json::Value &fin = FindAdvanceOption(root, "Finishing");
+    ASSERT_TRUE(fin["choice"].isMember("zh-CN"));
+    EXPECT_EQ(fin["choice"]["zh-CN"]["None"].asString(), "\u7cbe\u786e\u503c");
+    RemoveTempFile(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_MissTokenUnderRawKey, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"zh_CN\"\n") +
+        "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
+        "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
+        "*Finishing Edge/Edge: \"\"\n*Finishing Full/Full: \"\"\n"
+        "*zh_CN.Finishing None/\u5b8c\u6210: \"\"\n"
+        "*zh_CN.Finishing Edge/\u9f50\u8fb9: \"\"\n*CloseUI: Finishing\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    Json::Value root = QueryOk(ppdPath, "zh-Hans-CN");   // D6 交汇：原文键下 miss 空串占位
+    const Json::Value &fin = FindAdvanceOption(root, "Finishing");
+    const Json::Value &zh = fin["choice"]["zh-Hans-CN"];
+    EXPECT_EQ(zh["None"].asString(), "\u5b8c\u6210");
+    EXPECT_EQ(zh["Full"].asString(), "");                // 语言行缺失 token -> ""
+    EXPECT_TRUE(zh.isMember("Edge"));
+    EXPECT_EQ(fin["choice"]["default"].isMember("Full"), true);
+    EXPECT_FALSE(fin["choice"].isMember("zh_CN"));       // 归一形态不落键
+    RemoveTempFile(ppdPath);
+}
 
 // ===== T16: BuildPpdAvailableLanguages tests =====
 
