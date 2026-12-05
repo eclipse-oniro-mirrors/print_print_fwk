@@ -984,7 +984,24 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_LangTagEchoedVerbatim, Tes
     RemoveTempFile(ppdPath);
 }
 
-HWTEST_F(PrintCupsPpdTest, HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_LangAliasNotConverted, TestSize.Level1)
+HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_LangPrefixCaseFaithful, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"ZH_CN\"\n") +
+        "*OpenUI ColorModel: PickOne\n*OrderDependency: 20 AnySetup ColorModel\n"
+        "*DefaultColorModel: RGB\n*ColorModel RGB/Color: \"\"\n"
+        "*ZH_CN.ColorModel RGB/\u5f02\u4f53\u8bd1: \"\"\n*CloseUI: ColorModel\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    Json::Value root = QueryOk(ppdPath, "zh-CN");   // 列表与行前缀均为 ZH_CN（大小写异常）
+    const Json::Value &cm = FindAdvanceOption(root, "ColorModel");
+    ASSERT_TRUE(cm.isMember("choice"));
+    ASSERT_TRUE(cm["choice"].isMember("zh-CN"));
+    EXPECT_EQ(cm["choice"]["zh-CN"]["RGB"].asString(), "\u5f02\u4f53\u8bd1");   // 实际前缀忠实命中
+    RemoveTempFile(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_LangAliasNotConverted, TestSize.Level1)
 {
     std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
         "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
