@@ -27,6 +27,7 @@
 #include <vector>
 #include <sstream>
 #include <cctype>
+#include <cstring>
 #include <unistd.h>
 #include <fcntl.h>
 #include <cerrno>
@@ -763,7 +764,7 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
     return true;
 }
 /* Candidate chain: exact normalized form, then base language (ll) for
-   generic-declaration lines. No alias inference (e.g. zh_HK->zh_TW) by design:
+   generic-declaration lines. No alias inference by design:
    ppdAvailableLanguages is the single source of truth; apps query with a
    value taken from that list, the framework never rewrites language intent. */
 static void BuildLangCandidates(const std::string &norm, std::vector<std::string> &cands)
@@ -774,13 +775,16 @@ static void BuildLangCandidates(const std::string &norm, std::vector<std::string
     }
 }
 
-/* Map normalized language -> actual localized attribute prefix found in attrs
-   (attribute names are stored as "ll[_CC].Keyword", case-sensitive lookups). */
+/* Map normalized language -> actual localized attribute prefix in attrs
+   (names stored as "ll[_CC].Keyword"). cups name lookups are currently
+   case-insensitive (ppd_compare_attrs uses _cups_strcasecmp); resolving the
+   verbatim prefix keeps the adapter layer keys self-consistent and the
+   _ppdLocalizedAttr ll-truncation deterministic (forward defense in case
+   lookup semantics become case-sensitive). */
 static void BuildAttrPrefixMap(ppd_file_t *ppd, std::map<std::string, std::string> &byNorm)
 {
-    for (void *item = cupsArrayFirst(ppd->attrs); item != nullptr;
-        item = cupsArrayNext(ppd->attrs)) {
-        ppd_attr_t *attr = static_cast<ppd_attr_t *>(item);
+    for (int i = 0; i < ppd->num_attrs; i++) {
+        ppd_attr_t *attr = ppd->attrs[i];
         const char *dot = strchr(attr->name, '.');
         if (dot == nullptr) {
             continue;
@@ -1137,8 +1141,8 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
 {
     resultJson.clear();
     // Entry contract: caller tag stays verbatim (echoed as response key); normalization
-    // is internal, feeding the candidate chain exact -> remap -> base-language fallback,
-    // resolved against actual localized attribute prefixes (case-faithful lookups).
+    // is internal, feeding the candidate chain exact -> base-language fallback,
+    // resolved against the actual localized attribute prefixes in this PPD.
     std::string normalizedLanguage;
     if (!NormalizePpdLanguage(language, normalizedLanguage)) {
         PRINT_HILOGE("GetLocalizedStringsFromPpd invalid language format");
