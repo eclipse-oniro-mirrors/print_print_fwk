@@ -1918,4 +1918,14 @@ HWTEST_F(PrintCupsPpdTest, CapabilityZh_MissTokensAreEmptyAndJsonValid, TestSize
 }
 
 }  // namespace Print
+
+HWTEST_F(PrintCupsPpdTest, NormalizePpdLanguage_PunctuationAndGuards, TestSize.Level1)
+{
+    std::string out;
+    EXPECT_FALSE(NormalizePpdLanguage("z{h_CN", out));   // '{' falls both ASCII ranges
+    EXPECT_FALSE(NormalizePpdLanguage("zh[_CN", out));   // '[' rejected likewise
+    EXPECT_FALSE(NormalizePpdLanguage("abcdefgh", out)); // segment buffer full
+    EXPECT_FALSE(NormalizePpdLanguage("_", out));        // separator-only -> ll empty
+    EXPECT_FALSE(NormalizePpdLanguage("abcd", out));     // 4-letter first segment invalid
+}
 }  // namespace OHOS

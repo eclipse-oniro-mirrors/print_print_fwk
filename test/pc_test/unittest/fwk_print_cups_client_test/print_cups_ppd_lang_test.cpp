@@ -211,5 +211,101 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_MissTokenUnderRawKey, 
 }
 
 
+HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_AttrPrefixNoiseAndDup, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"zh_CN\"\n") +
+        "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
+        "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
+        "*Finishing Edge/EdgeTrim: \"\"\n"
+        "*abc.Finishing X/x: \"\"\n*1x.Finishing Y/y: \"\"\n"
+        "*ZH_CN.Finishing None/\u7532\u8bd1: \"\"\n"
+        "*zh_CN.Finishing Edge/\u4e59\u8bd1: \"\"\n*CloseUI: Finishing\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    // plen not in {2,5} skipped; "1x" fails normalize; dup norm keeps first prefix;
+    // case-insensitive cups lookup makes both spec rows resolvable regardless of order
+    Json::Value root = QueryOk(ppdPath, "zh-CN");
+    const Json::Value &fin = FindAdvanceOption(root, "Finishing");
+    ASSERT_TRUE(fin["choice"].isMember("zh-CN"));
+    EXPECT_EQ(fin["choice"]["zh-CN"]["None"].asString(), "\u7532\u8bd1");
+    EXPECT_EQ(fin["choice"]["zh-CN"]["Edge"].asString(), "\u4e59\u8bd1");
+    EXPECT_FALSE(fin["choice"].isMember("zh_CN"));
+    EXPECT_FALSE(fin["choice"].isMember("ZH_CN"));
+    RemoveTempFile(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_ListCapBreakAndBadToken, TestSize.Level1)
+{
+    std::string toks;
+    int n = 0;
+    for (char a = 'a'; a <= 'c' && n < 65; a++) {
+        for (char b = 'a'; b <= 'z' && n < 65; b++) {
+            toks += a;
+            toks += b;
+            toks += " ";
+            n++;
+        }
+    }
+    std::string head = "*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n";
+    std::string p1 = CreateTempPpdFile(head + "*cupsLanguages: \"" + toks + "zz\"\n");
+    std::string resultJson;
+    // 66th token "zz" sits beyond the 64-entry gate budget: break -> reject
+    EXPECT_EQ(GetLocalizedStringsFromPpd(p1, "zz", resultJson), E_PRINT_INVALID_PARAMETER);
+    RemoveTempFile(p1);
+    std::string p2 = CreateTempPpdFile(head + "*cupsLanguages: \"3x en zh_CN\"\n"
+        "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
+        "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
+        "*zh_CN.Finishing None/\u5b8c\u6210: \"\"\n*CloseUI: Finishing\n");
+    // invalid list token is skipped, later valid candidate still matches
+    Json::Value root = QueryOk(p2, "zh-CN");
+    EXPECT_EQ(FindAdvanceOption(root, "Finishing")["choice"]["zh-CN"]["None"].asString(),
+        "\u5b8c\u6210");
+    RemoveTempFile(p2);
+}
+
+HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_CustomChoiceNoCustomDecl, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"zh_CN\"\n") +
+        "*OpenUI FeedDirection: PickOne\n*OrderDependency: 22 AnySetup FeedDirection\n"
+        "*DefaultFeedDirection: Custom\n*FeedDirection Custom/Custom: \"\"\n"
+        "*zh_CN.FeedDirection Custom/\u81ea\u5b9a\u4e49: \"\"\n*CloseUI: FeedDirection\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    // Custom choice WITHOUT *Custom<X> declaration: treated as a normal choice entry
+    Json::Value root = QueryOk(ppdPath, "zh-CN");
+    const Json::Value &fd = FindAdvanceOption(root, "FeedDirection");
+    ASSERT_TRUE(fd.isMember("choice"));
+    EXPECT_EQ(fd["choice"]["default"]["Custom"].asString(), "Custom");
+    EXPECT_EQ(fd["choice"]["zh-CN"]["Custom"].asString(), "\u81ea\u5b9a\u4e49");
+    EXPECT_FALSE(fd.isMember("customParamType"));
+    RemoveTempFile(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_EmptyLocalizedTextLine, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
+        "*cupsLanguages: \"zh_CN\"\n") +
+        "*OpenUI Finishing: PickOne\n*OrderDependency: 20 AnySetup Finishing\n"
+        "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
+        "*Finishing Edge/EdgeTrim: \"\"\n"
+        "*zh_CN.Finishing None/\u5b8c\u6210: \"\"\n"
+        "*zh_CN.Finishing Edge/: \"\"\n*CloseUI: Finishing\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    // localized line present with empty display text: placeholder "" with key kept,
+    // overall response still succeeds via the other hit token
+    Json::Value root = QueryOk(ppdPath, "zh-CN");
+    const Json::Value &fin = FindAdvanceOption(root, "Finishing");
+    const Json::Value &zh = fin["choice"]["zh-CN"];
+    EXPECT_EQ(zh["None"].asString(), "\u5b8c\u6210");
+    ASSERT_TRUE(zh.isMember("Edge"));
+    EXPECT_TRUE(zh["Edge"].isString());
+    EXPECT_EQ(zh["Edge"].asString(), "");
+    RemoveTempFile(ppdPath);
+}
+
 }  // namespace Print
 }  // namespace OHOS
