@@ -1339,8 +1339,6 @@ HWTEST_F(PrintCupsPpdTest, CapabilityZh_MissTokensAreEmptyAndJsonValid, TestSize
     RemoveTempFile(ppdPath);
 }
 
-}  // namespace Print
-
 HWTEST_F(PrintCupsPpdTest, NormalizePpdLanguage_PunctuationAndGuards, TestSize.Level1)
 {
     std::string out;
@@ -1350,4 +1348,7 @@ HWTEST_F(PrintCupsPpdTest, NormalizePpdLanguage_PunctuationAndGuards, TestSize.L
     EXPECT_FALSE(NormalizePpdLanguage("_", out));        // separator-only -> ll empty
     EXPECT_FALSE(NormalizePpdLanguage("abcd", out));     // 4-letter first segment invalid
 }
+
+}  // namespace Print
+
 }  // namespace OHOS
