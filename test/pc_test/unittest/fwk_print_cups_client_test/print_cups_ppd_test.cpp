@@ -1328,7 +1328,9 @@ HWTEST_F(PrintCupsPpdTest, QueryPrinterCapabilityFromPpdPath_ZhLayerWithoutLocal
         "*PageSize A4/A4 Paper: \"<</PageSize[595 842]>>setpagedevice\"\n"
         "*PageSize Letter/US Letter: \"<</PageSize[612 792]>>setpagedevice\"\n"
         "*zh_CN.PageSize Letter/\u4fe1\u7eb8: \"<</PageSize[612 792]>>setpagedevice\"\n"
-        "*CloseUI: PageSize\n";
+        "*CloseUI: PageSize\n"
+        "*PaperDimension A4/A4: \"595 842\"\n"
+        "*PaperDimension Letter/Letter: \"612 792\"\n";
     std::string ppdPath = CreateTempPpdFile(content);
     PrinterCapability caps;
     // 进程 locale 保持 C：ALL 视图下预入 zh 层必须命中，与 setlocale 无关
@@ -1338,8 +1340,8 @@ HWTEST_F(PrintCupsPpdTest, QueryPrinterCapabilityFromPpdPath_ZhLayerWithoutLocal
     Json::Value sizeMap;
     ASSERT_TRUE(PrintJsonUtil::Parse(opt["cupsOptions"]["mediaSizeMap"].asString(), sizeMap));
     ASSERT_TRUE(sizeMap.isMember("zh_CN"));
-    ASSERT_TRUE(sizeMap["zh_CN"].isMember("Letter"));
-    EXPECT_EQ(sizeMap["zh_CN"]["Letter"].asString(), "\u4fe1\u7eb8");   // 信纸
+    ASSERT_TRUE(sizeMap["zh_CN"].isMember("na_letter_8.5x11in"));
+    EXPECT_EQ(sizeMap["zh_CN"]["na_letter_8.5x11in"].asString(), "\u4fe1\u7eb8");   // 信纸
     EXPECT_TRUE(opt["cupsOptions"].isMember("defaultPageSizeId"));   // 默认纸张不受影响
     RemoveTempFile(ppdPath);
 }
