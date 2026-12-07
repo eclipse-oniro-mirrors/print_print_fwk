@@ -267,12 +267,16 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_CustomChoiceNoCustomDe
         "*DefaultFeedDirection: Custom\n*FeedDirection Custom/Custom: \"\"\n"
         "*zh_CN.FeedDirection Custom/\u81ea\u5b9a\u4e49: \"\"\n*CloseUI: FeedDirection\n";
     std::string ppdPath = CreateTempPpdFile(content);
-    // Custom choice WITHOUT *Custom<X> declaration: treated as a normal choice entry
+    // host-verified cups compat (ppd.c:1997): a hand-written vendor line
+    // "*FeedDirection Custom/..." is stored as choice "_Custom"; the literal
+    // "Custom" only appears via "*Custom<Xyz> True:" auto-add. So the entry is
+    // a normal choice; the "Custom" spec'd zh line is not reachable by the
+    // renamed spec lookup and degrades to the "" placeholder.
     Json::Value root = QueryOk(ppdPath, "zh-CN");
     const Json::Value &fd = FindAdvanceOption(root, "FeedDirection");
     ASSERT_TRUE(fd.isMember("choice"));
-    EXPECT_EQ(fd["choice"]["default"]["Custom"].asString(), "Custom");
-    EXPECT_EQ(fd["choice"]["zh-CN"]["Custom"].asString(), "\u81ea\u5b9a\u4e49");
+    EXPECT_EQ(fd["choice"]["default"]["_Custom"].asString(), "Custom");
+    EXPECT_EQ(fd["choice"]["zh-CN"]["_Custom"].asString(), "");
     EXPECT_FALSE(fd.isMember("customParamType"));
     RemoveTempFile(ppdPath);
 }

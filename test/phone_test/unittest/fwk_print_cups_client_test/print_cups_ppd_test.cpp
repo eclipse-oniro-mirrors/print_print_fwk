@@ -869,8 +869,8 @@ HWTEST_F(PrintCupsPpdTest, QueryPrinterCapabilityFromPPDFile_ZhLayerWithoutLocal
     Json::Value sizeMap;
     ASSERT_TRUE(PrintJsonUtil::Parse(opt["cupsOptions"]["mediaSizeMap"].asString(), sizeMap));
     ASSERT_TRUE(sizeMap.isMember("zh_CN"));
-    EXPECT_NE(PrintJsonUtil::WriteStringUTF8(sizeMap["zh_CN"]).find("\u4fe1\u7eb8"),
-        std::string::npos);   // 信纸 命中
+    ASSERT_TRUE(sizeMap["zh_CN"].isMember("Letter"));
+    EXPECT_EQ(sizeMap["zh_CN"]["Letter"].asString(), "\u4fe1\u7eb8");   // 信纸
     EXPECT_TRUE(opt["cupsOptions"].isMember("defaultPageSizeId"));   // 默认纸张不受影响
     RemoveTempFile(ppdPath);
 }
