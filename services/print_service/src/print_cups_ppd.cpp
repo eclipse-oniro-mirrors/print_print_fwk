@@ -781,6 +781,9 @@ static void BuildAttrPrefixMap(ppd_file_t *ppd, std::map<std::string, std::strin
 {
     for (int i = 0; i < ppd->num_attrs; i++) {
         ppd_attr_t *attr = ppd->attrs[i];
+        if (attr == nullptr) {
+            continue;
+        }
         const char *dot = strchr(attr->name, '.');
         if (dot == nullptr) {
             continue;
