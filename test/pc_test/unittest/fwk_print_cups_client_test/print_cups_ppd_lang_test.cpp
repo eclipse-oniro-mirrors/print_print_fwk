@@ -100,8 +100,8 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_LangPrefixCaseFaithful
         "*DefaultFinishing: None\n*Finishing None/Finish: \"\"\n"
         "*ZH_CN.Finishing None/\u5f02\u4f53\u8bd1: \"\"\n*CloseUI: Finishing\n";
     std::string ppdPath = CreateTempPpdFile(content);
-    // 定位：大小写异常列表/前缀的回归守卫。cups 名称查找当前不区分大小写，
-    // 本用例核心可判点是"键=原文"回显契约；前缀解析保障层键自洽与前瞻防御
+    // 定位：大小写异常列表/前缀的回归守卫。属性名查找经 cups 大小写不敏感
+    // 比较命中，框架不维护前缀映射；核心可判点为"键=原文"回显契约
     Json::Value root = QueryOk(ppdPath, "zh-CN");
     const Json::Value &fin = FindAdvanceOption(root, "Finishing");
     ASSERT_TRUE(fin.isMember("choice"));
@@ -223,8 +223,8 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_AttrPrefixNoiseAndDup,
         "*ZH_CN.Finishing None/\u7532\u8bd1: \"\"\n"
         "*zh_CN.Finishing Edge/\u4e59\u8bd1: \"\"\n*CloseUI: Finishing\n";
     std::string ppdPath = CreateTempPpdFile(content);
-    // plen not in {2,5} skipped; "1x" fails normalize; dup norm keeps first prefix;
-    // case-insensitive cups lookup makes both spec rows resolvable regardless of order
+    // non-language prefixes and malformed attrs are inert; vendor row casing
+    // resolves through case-insensitive cups lookup (both spec rows hit)
     Json::Value root = QueryOk(ppdPath, "zh-CN");
     const Json::Value &fin = FindAdvanceOption(root, "Finishing");
     ASSERT_TRUE(fin["choice"].isMember("zh-CN"));

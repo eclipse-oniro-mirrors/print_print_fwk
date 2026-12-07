@@ -21,7 +21,6 @@
 #include <vector>
 #include <sstream>
 #include <cctype>
-#include <cstring>
 #include "utf8_sanitize.h"
 
 namespace OHOS::Print {
@@ -33,7 +32,6 @@ constexpr unsigned int SUPPORTED_LANGUAGES_MAX_COUNT = 64;
 constexpr size_t PPD_LANGUAGE_MAX_INPUT_LEN = 32;
 constexpr size_t PPD_LANGUAGE_SEG_LEN = 2;
 constexpr size_t PPD_LANGUAGE_SCRIPT_LEN = 4;    // script segment (Hans, Hant, Latn...)
-constexpr size_t PPD_LANGUAGE_FULL_TAG_LEN = 5;   // ll_CC form, e.g. zh_CN
 constexpr size_t PPD_LANGUAGE_SEG_BUF_SIZE = 8;  // segment char buffer (max segment + NUL)
 
 const std::vector<std::string> baseOptionStr = {
@@ -691,50 +689,6 @@ static void BuildLangCandidates(const std::string &norm, std::vector<std::string
     }
 }
 
-/* Map normalized language -> actual localized attribute prefix in attrs
-   (names stored as "ll[_CC].Keyword"). cups name lookups are currently
-   case-insensitive (ppd_compare_attrs uses _cups_strcasecmp); resolving the
-   verbatim prefix keeps the adapter layer keys self-consistent and the
-   _ppdLocalizedAttr ll-truncation deterministic (forward defense in case
-   lookup semantics become case-sensitive). */
-static void BuildAttrPrefixMap(ppd_file_t *ppd, std::map<std::string, std::string> &byNorm)
-{
-    for (int i = 0; i < ppd->num_attrs; i++) {
-        ppd_attr_t *attr = ppd->attrs[i];
-        if (attr == nullptr) {
-            continue;
-        }
-        const char *dot = strchr(attr->name, '.');
-        if (dot == nullptr) {
-            continue;
-        }
-        size_t plen = static_cast<size_t>(dot - attr->name);
-        if (plen != PPD_LANGUAGE_SEG_LEN && plen != PPD_LANGUAGE_FULL_TAG_LEN) {
-            continue;
-        }
-        std::string prefix(attr->name, plen);
-        std::string norm;
-        if (NormalizePpdLanguage(prefix, norm) && !byNorm.count(norm)) {
-            byNorm[norm] = prefix;
-        }
-    }
-}
-
-/* First candidate with an actual attribute prefix wins; fallback keeps the
-   normalized form. When no attribute line matches any candidate, each channel
-   applies its own miss-placeholder rule. */
-static std::string ResolveLangPrefix(const std::vector<std::string> &cands,
-    const std::map<std::string, std::string> &byNorm, const std::string &norm)
-{
-    for (const auto &c : cands) {
-        auto it = byNorm.find(c);
-        if (it != byNorm.end()) {
-            return it->second;
-        }
-    }
-    return norm;
-}
-
 static bool LanguageInCupsList(ppd_file_t *ppd, const std::vector<std::string> &cands)
 {
     ppd_attr_t *attr = ppdFindAttr(ppd, CUPS_LANGUAGES_KEYWORD, nullptr);
@@ -995,8 +949,7 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
 {
     resultJson.clear();
     // Entry contract: caller tag stays verbatim (echoed as response key); normalization
-    // is internal, feeding the candidate chain exact -> base-language fallback,
-    // resolved against the actual localized attribute prefixes in this PPD.
+    // is internal, feeding the candidate chain exact -> base-language fallback.
     std::string normalizedLanguage;
     if (!NormalizePpdLanguage(language, normalizedLanguage)) {
         PRINT_HILOGE("GetLocalizedStringsFromPpd invalid language format");
@@ -1014,16 +967,13 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
         ppdClose(ppd);
         return E_PRINT_INVALID_PARAMETER;
     }
-    std::map<std::string, std::string> prefixByNorm;
-    BuildAttrPrefixMap(ppd, prefixByNorm);
-    std::string langPrefix = ResolveLangPrefix(langCands, prefixByNorm, normalizedLanguage);
     ppd->cache = _ppdCacheCreateWithPPD(ppd);
     if (ppd->cache == nullptr) {
         PRINT_HILOGE("PPDCacheCreateWithPPD failed");
         ppdClose(ppd);
         return E_PRINT_FILE_IO;
     }
-    PpdLocale ctx = {ppd, language, langPrefix};
+    PpdLocale ctx = {ppd, language, normalizedLanguage};
     LocalizedResultParts parts;
     bool hasTranslation = false;
     BuildLocalizedAdvanceOptions(ctx, parts.advanceOptJs, hasTranslation);
