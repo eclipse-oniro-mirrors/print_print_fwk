@@ -14,7 +14,7 @@
 import("//base/print/print_fwk/print.gni")
 import("//build/test.gni")
 
-_test_path = "${print_path}/test/phone_test"
+_test_path = "${print_path}/test/common_test"
 _scan_service_path = "${print_path}/services/scan_service"
 
 module_output_path = unit_test_output_path
@@ -22,12 +22,17 @@ module_output_path = unit_test_output_path
 ohos_unittest("scan_service_common_test") {
   module_out_path = module_output_path
   include_dirs = [
-    "${print_path}/test/phone_test/unittest/service_test/mock",
     "${print_path}/frameworks/models/scan_models/include",
     "${print_path}/frameworks/innerkitsimpl/scan_impl/include",
     "${_scan_service_path}/include",
     "${print_utils_path}/include",
   ]
+
+  if (print_fwk_feature_device_isolation) {
+    include_dirs += [ "${print_path}/test/phone_test/unittest/service_test/mock" ]
+  } else {
+    include_dirs += [ "${print_path}/test/pc_test/unittest/service_test/mock" ]
+  }
 
   cflags_cc = [ "-DUNIT_TEST" ]
 
@@ -46,6 +51,7 @@ ohos_unittest("scan_service_common_test") {
     "ability_base:base",
     "ability_base:want",
     "ability_base:zuri",
+    "ability_runtime:ability_connect_callback_stub",
     "ability_runtime:ability_manager",
     "ability_runtime:abilitykit_native",
     "bundle_framework:appexecfwk_base",
@@ -58,16 +64,25 @@ ohos_unittest("scan_service_common_test") {
   ]
 }
 
+# TOFU certificate lifecycle tests (IP-change rename atomicity and the
+# pending-cert invalidation token). These link the full scan_service test
+# static library because EsclDriverManager lives alongside scanner/SANE code
+# that cannot be compiled in isolation.
 ohos_unittest("scan_cert_tofu_test") {
   module_out_path = module_output_path
   include_dirs = [
-    "${print_path}/test/phone_test/unittest/service_test/mock",
     "${print_path}/frameworks/models/scan_models/include",
     "${print_path}/frameworks/innerkitsimpl/scan_impl/include",
     "${print_path}/frameworks/ISaneBackends/include",
     "${_scan_service_path}/include",
     "${print_utils_path}/include",
   ]
+
+  if (print_fwk_feature_device_isolation) {
+    include_dirs += [ "${print_path}/test/phone_test/unittest/service_test/mock" ]
+  } else {
+    include_dirs += [ "${print_path}/test/pc_test/unittest/service_test/mock" ]
+  }
 
   cflags_cc = [ "-DUNIT_TEST" ]
 
