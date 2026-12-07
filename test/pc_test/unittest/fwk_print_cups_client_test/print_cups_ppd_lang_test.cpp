@@ -91,7 +91,7 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_LangTagEchoedVerbatim,
 }
 
 
-HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_LangPrefixCaseFaithful, TestSize.Level1)
+HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_LangAttrCasingTolerance, TestSize.Level1)
 {
     std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
         "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
@@ -211,7 +211,7 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_MissTokenUnderRawKey, 
 }
 
 
-HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_AttrPrefixNoiseAndDup, TestSize.Level1)
+HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_AttrPrefixNoiseRowsInert, TestSize.Level1)
 {
     std::string content = std::string("*PPD-Adobe: \"4.3\"\n*LanguageEncoding: ISOLatin1\n"
         "*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n*ModelName: \"T\"\n*NickName: \"T\"\n"
