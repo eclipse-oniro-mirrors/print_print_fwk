@@ -157,19 +157,6 @@ int32_t PrintManagerClient::DisconnectPrinter(const std::string &printerId)
     return ret;
 }
 
-int32_t PrintManagerClient::AddRawPrinter(PrinterInfo &info)
-{
-    PRINT_HILOGD("PrintManagerClient AddRawPrinter start.");
-    auto proxy = GetPrintServiceProxy();
-    if (proxy == nullptr) {
-        PRINT_HILOGE("GetPrintServiceProxy failed.");
-        return E_PRINT_RPC_FAILURE;
-    }
-    int32_t ret = proxy->AddRawPrinter(info);
-    PRINT_HILOGD("PrintManagerClient AddRawPrinter out ret = [%{public}d].", ret);
-    return ret;
-}
-
 int32_t PrintManagerClient::QueryAllExtension(std::vector<PrintExtensionInfo> &extensionInfos)
 {
     PRINT_HILOGI("PrintManagerClient QueryAllExtension start.");
@@ -393,19 +380,6 @@ int32_t PrintManagerClient::QueryAddedPrinter(std::vector<std::string> &printerN
     }
     int32_t ret = proxy->QueryAddedPrinter(printerNameList);
     PRINT_HILOGI("PrintManagerClient QueryAddedPrinter out ret = [%{public}d].", ret);
-    return ret;
-}
-
-int32_t PrintManagerClient::QueryRawAddedPrinter(std::vector<std::string> &printerNameList)
-{
-    PRINT_HILOGD("PrintManagerClient QueryRawAddedPrinter start.");
-    auto proxy = GetPrintServiceProxy();
-    if (proxy == nullptr) {
-        PRINT_HILOGE("GetPrintServiceProxy failed.");
-        return E_PRINT_RPC_FAILURE;
-    }
-    int32_t ret = proxy->QueryRawAddedPrinter(printerNameList);
-    PRINT_HILOGD("PrintManagerClient QueryRawAddedPrinter out ret = [%{public}d].", ret);
     return ret;
 }
 

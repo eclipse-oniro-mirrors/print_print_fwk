@@ -494,26 +494,5 @@ HWTEST_F(PrintJobHelperTest, ConvertNativeJobToPrintJob_AdvancedOptionsPrintScal
     EXPECT_TRUE(optionJson["isCollate"].asBool());
 }
 
-/**
- * @tc.name: ConvertNativeJobToPrintJob_AdvancedOptionsPrintScaling_RawPrinter
- * @tc.desc: Verify printScaling in advancedOptions is also converted for raw printers
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(PrintJobHelperTest, ConvertNativeJobToPrintJob_AdvancedOptionsPrintScaling_RawPrinter, TestSize.Level1)
-{
-    Print_PrintJob nativeJob = {};
-    nativeJob.jobName = const_cast<char *>("test");
-    uint32_t fd = 1;
-    nativeJob.fdList = &fd;
-    nativeJob.fdListCount = 1;
-    nativeJob.copyNumber = 1;
-    nativeJob.printerId = const_cast<char *>("driver.raw.test");
-    nativeJob.advancedOptions = const_cast<char *>(R"({"printScaling":"none"})");
-    PrintJob printJob;
-    EXPECT_EQ(ConvertNativeJobToPrintJob(nativeJob, printJob), E_PRINT_NONE);
-    EXPECT_TRUE(printJob.HasPrintScaling());
-    EXPECT_EQ(printJob.GetPrintScaling(), static_cast<uint32_t>(PRINT_SCALING_NONE));
-}
 }  // namespace Print
 }  // namespace OHOS

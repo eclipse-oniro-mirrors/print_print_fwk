@@ -164,7 +164,6 @@ static const std::string TOKEN_KEY = "ohos.ability.params.token";
 static const std::string NOTIFY_INFO_SPOOLER_CLOSED_FOR_CANCELLED = "spooler_closed_for_cancelled";
 static const std::string NOTIFY_INFO_SPOOLER_CLOSED_FOR_STARTED = "spooler_closed_for_started";
 
-static const std::string RAW_GLOBAL_ID_DELIMITER = ".";
 static const std::string PRINTER_ID_DELIMITER = ":";
 static const std::string USB_PRINTER = "usb";
 static const std::string DEVICE_TYPE = "PRINTER";
@@ -909,51 +908,6 @@ int32_t PrintServiceAbility::DestroyExtension()
     return E_PRINT_NONE;
 }
 
-int32_t PrintServiceAbility::AddRawPrinter(PrinterInfo &info)
-{
-    if (!CheckPermission(PERMISSION_NAME_PRINT_JOB)) {
-        PRINT_HILOGE("no permission to access print service");
-        return E_PRINT_NO_PERMISSION;
-    }
-    ManualStart();
-    PRINT_HILOGI("AddRawPrinter start.");
-    std::lock_guard<std::recursive_mutex> lock(apiMutex_);
-
-    std::string extensionId = DelayedSingleton<PrintBMSHelper>::GetInstance()->QueryCallerBundleName();
-    PRINT_HILOGD("extensionId = %{public}s", extensionId.c_str());
-    if (extensionId.find(RAW_PPD_DRIVER) != std::string::npos) {
-        PRINT_HILOGD("QueryCallerBundleName error, contains RAW_PPD_DRIVER.");
-        return E_PRINT_INVALID_EXTENSION;
-    }
-    info.SetBundleName(extensionId);
-    std::string printerId = info.GetPrinterId();
-    std::string globalPrinterId = PrintUtils::GetGlobalId(extensionId, printerId);
-    std::string rawGlobalPrinterId = RAW_PPD_DRIVER + RAW_GLOBAL_ID_DELIMITER + globalPrinterId;
-    PRINT_HILOGD("AddRawPrinter printerId = %{public}s", rawGlobalPrinterId.c_str());
-    info.SetPrinterId(rawGlobalPrinterId);
-    std::string printerName = RenamePrinterWhenAdded(info);
-    PRINT_HILOGI("[Printer: %{public}s]", printerName.c_str());
-    info.SetPrinterName(printerName);
-
-    Json::Value optionJson;
-    optionJson["driver"] = "RAW";
-    int32_t ret = DelayedSingleton<PrintCupsClient>::GetInstance()->AddPrinterToCupsWithSpecificPpd(
-        info.GetUri(), printerName, RAW_PPD_NAME);
-    std::string option = PrintJsonUtil::WriteString(optionJson);
-    PRINT_HILOGD("AddRawPrinter option: %{public}s", PrintUtils::AnonymizeJobOption(option).c_str());
-    info.SetOption(option);
-
-    if (ret != E_PRINT_NONE) {
-        PRINT_HILOGE("Failed to add raw printer, ret = [%{public}d]", ret);
-        return ret;
-    }
-
-    std::shared_ptr<PrinterInfo> infoptr = std::make_shared<PrinterInfo>(info);
-    OnPrinterAddedToCups(infoptr, RAW_PPD_NAME);
-    PRINT_HILOGI("AddRawPrinter success.");
-    return E_PRINT_NONE;
-}
-
 int32_t PrintServiceAbility::QueryAllExtension(std::vector<PrintExtensionInfo> &extensionInfos)
 {
     if (!CheckPermission(PERMISSION_NAME_PRINT)) {
@@ -1062,33 +1016,6 @@ int32_t PrintServiceAbility::QueryAddedPrinter(std::vector<std::string> &printer
         printerList.push_back(printerId);
     }
     PRINT_HILOGI("QueryAddedPrinter end, size: %{public}zu.", printerList.size());
-    return E_PRINT_NONE;
-}
-
-int32_t PrintServiceAbility::QueryRawAddedPrinter(std::vector<std::string> &printerList)
-{
-    if (!CheckPermission(PERMISSION_NAME_PRINT)) {
-        PRINT_HILOGE("no permission to access print service");
-        return E_PRINT_NO_PERMISSION;
-    }
-    ManualStart();
-    std::lock_guard<std::recursive_mutex> lock(apiMutex_);
-    PRINT_HILOGD("QueryRawAddedPrinter started.");
-    std::vector<std::string> printerNameList;
-    PrintDataRepository::GetInstance().GetRawAddedPrinterListFromSystemData(printerNameList);
-    if (printerNameList.size() <= 0) {
-        PRINT_HILOGW("no added raw printerId");
-        return E_PRINT_NONE;
-    }
-    for (uint32_t i = 0; i < printerNameList.size(); i++) {
-        PRINT_HILOGD("QueryRawAddedPrinter in printerName %{public}s", printerNameList[i].c_str());
-        std::string printerId = PrintDataRepository::GetInstance().QueryPrinterIdByStandardizeName(printerNameList[i]);
-        PRINT_HILOGD("QueryRawAddedPrinter in printerId %{public}s", printerId.c_str());
-        if (printerId.empty()) {
-            continue;
-        }
-        printerList.push_back(printerId);
-    }
     return E_PRINT_NONE;
 }
 
@@ -5302,7 +5229,7 @@ int32_t PrintServiceAbility::AddPrinterByPrinterDriver(const std::string &printe
         return E_PRINT_INVALID_PARAMETER;
     }
 
-    std::string customDriverPrefix = VENDOR_MANAGER_PREFIX + VENDOR_CUSTOM_DRIVER + RAW_GLOBAL_ID_DELIMITER;
+    std::string customDriverPrefix = VENDOR_MANAGER_PREFIX + VENDOR_CUSTOM_DRIVER + ".";
     std::string standardizedName = PrintUtil::StandardizePrinterName(printerName);
     std::string printerId = customDriverPrefix + bundleName + GLOBAL_ID_DELIMITER + standardizedName;
     auto printerInfo = std::make_shared<PrinterInfo>();
