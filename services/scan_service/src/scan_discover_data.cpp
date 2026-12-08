@@ -39,11 +39,10 @@ void ScannerDiscoverData::SetEsclDevice(const std::string& uniqueId, const ScanD
 {
     std::lock_guard<std::mutex> lock(esclMutex_);
     if (!info.GetUuid().empty()) {
-        for (auto it = esclDeviceInfoMap_.begin(); it != esclDeviceInfoMap_.end();) {
+        for (auto it = esclDeviceInfoMap_.begin(); it != esclDeviceInfoMap_.end(); ++it) {
             if (it->first != uniqueId && it->second.GetUuid() == info.GetUuid()) {
-                it = esclDeviceInfoMap_.erase(it);
-            } else {
-                ++it;
+                esclDeviceInfoMap_.erase(it);
+                break;
             }
         }
     }
