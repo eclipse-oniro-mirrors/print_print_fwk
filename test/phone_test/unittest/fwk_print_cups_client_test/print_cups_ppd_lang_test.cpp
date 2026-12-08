@@ -267,16 +267,15 @@ HWTEST_F(PrintCupsPpdLangTest, GetLocalizedStringsFromPpd_CustomChoiceNoCustomDe
         "*DefaultFeedDirection: Custom\n*FeedDirection Custom/Custom: \"\"\n"
         "*zh_CN.FeedDirection Custom/\u81ea\u5b9a\u4e49: \"\"\n*CloseUI: FeedDirection\n";
     std::string ppdPath = CreateTempPpdFile(content);
-    // host-verified cups compat (ppd.c:1997): a hand-written vendor line
-    // "*FeedDirection Custom/..." is stored as choice "_Custom"; the literal
-    // "Custom" only appears via "*Custom<Xyz> True:" auto-add. So the entry is
-    // a normal choice; the "Custom" spec'd zh line is not reachable by the
-    // renamed spec lookup and degrades to the "" placeholder.
+    // cups compat rename is symmetric: choice keywords (ppd.c:1997) and attr
+    // specs (ppd.c:2396) both get the "_" prefix, so the vendor "Custom/自定义"
+    // line still resolves under the renamed "_Custom" spec (device-verified).
+    // Literal "Custom" choice only arises via "*Custom<Xyz> True:" coption path.
     Json::Value root = QueryOk(ppdPath, "zh-CN");
     const Json::Value &fd = FindAdvanceOption(root, "FeedDirection");
     ASSERT_TRUE(fd.isMember("choice"));
     EXPECT_EQ(fd["choice"]["default"]["_Custom"].asString(), "Custom");
-    EXPECT_EQ(fd["choice"]["zh-CN"]["_Custom"].asString(), "");
+    EXPECT_EQ(fd["choice"]["zh-CN"]["_Custom"].asString(), "\u81ea\u5b9a\u4e49");
     EXPECT_FALSE(fd.isMember("customParamType"));
     RemoveTempFile(ppdPath);
 }
