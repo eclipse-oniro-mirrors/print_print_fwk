@@ -112,6 +112,7 @@ bool EsclDriverManager::GenerateEsclScannerInfo(const ScanDeviceInfoTCP& rawInfo
     info.deviceName = rawInfo.deviceName;
     info.deviceId = std::string(deviceId);
     info.uniqueId = rawInfo.addr;
+    info.uuid = rawInfo.uuid;
     info.discoverMode = ScannerDiscoveryMode::TCP_MODE;
     info.isHttps = rawInfo.isHttps;
     return true;
