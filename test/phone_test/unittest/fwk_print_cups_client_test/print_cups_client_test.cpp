@@ -4729,33 +4729,6 @@ HWTEST_F(PrintCupsClientTest, QueryPrinterCapabilityFromPPD_Success_ReturnsNone,
 }
 
 /**
- * @tc.name: PrintCupsClientTest_CheckPrinterMakeModel_001
- * @tc.desc: CheckPrinterMakeModel returns true for raw printer
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(PrintCupsClientTest, CheckPrinterMakeModel_RawPrinter_ReturnsTrue, TestSize.Level1)
-{
-    OHOS::Print::PrintCupsClient printCupsClient;
-    auto mockAbility = std::make_unique<MockIPrintAbilityBase>();
-    auto *rawMock = mockAbility.get();
-    delete printCupsClient.printAbility_;
-    printCupsClient.printAbility_ = rawMock;
-    mockAbility.release();
-    cups_dest_t *dest = CreateFakeCupsDest("test_printer", "ipp://test", "IPP Everywhere", IPP_PRINTER_IDLE);
-    ASSERT_NE(dest, nullptr);
-    EXPECT_CALL(*rawMock, GetNamedDest(_, _, _)).WillOnce(Return(dest));
-    EXPECT_CALL(*rawMock, FreeDests(1, dest)).WillOnce(Invoke(
-        [](int, cups_dest_t *d) { cupsFreeDests(1, d); }));
-    JobParameters jobParams;
-    jobParams.printerId = RAW_PPD_DRIVER;
-    jobParams.printerName = "test_printer";
-    bool driverMissing = false;
-    bool ret = printCupsClient.CheckPrinterMakeModel(&jobParams, driverMissing);
-    EXPECT_TRUE(ret);
-}
-
-/**
  * @tc.name: PrintCupsClientTest_QueryJobState_001
  * @tc.desc: QueryJobState returns false when DoRequest returns null
  * @tc.type: FUNC

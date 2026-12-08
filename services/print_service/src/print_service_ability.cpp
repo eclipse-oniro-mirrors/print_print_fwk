@@ -39,6 +39,7 @@
 #include "parameters.h"
 #include "print_bms_helper.h"
 #include "print_constant.h"
+#include "print_custom_page_size_util.h"
 #include "print_data_repository.h"
 #include "print_feature_plugin_manager.h"
 #include "print_log.h"
@@ -177,7 +178,6 @@ static const std::string TOKEN_KEY = "ohos.ability.params.token";
 static const std::string NOTIFY_INFO_SPOOLER_CLOSED_FOR_CANCELLED = "spooler_closed_for_cancelled";
 static const std::string NOTIFY_INFO_SPOOLER_CLOSED_FOR_STARTED = "spooler_closed_for_started";
 
-static const std::string RAW_GLOBAL_ID_DELIMITER = ".";
 static const std::string PRINTER_ID_DELIMITER = ":";
 static const std::string USB_PRINTER = "usb";
 static const std::string DEVICE_TYPE = "PRINTER";
@@ -296,6 +296,10 @@ void PrintServiceAbility::UpdatePrinterStatus(PrinterInfo &printerInfo, PrinterS
 {
     printerInfo.SetPrinterStatus(printerStatus);
     PrintDataRepository::GetInstance().UpdatePrinterStatus(printerInfo.GetPrinterId(), printerStatus);
+    if (isLowPowerMode_) {
+        PRINT_HILOGI("in low power mode, skip sending printer status event");
+        return;
+    }
     SendPrinterEventChangeEvent(PRINTER_EVENT_STATE_CHANGED, printerInfo);
     SendPrinterChangeEvent(PRINTER_EVENT_STATE_CHANGED, printerInfo);
 }
@@ -304,50 +308,50 @@ void PrintServiceAbility::UpdatePrinterStatus(PrinterInfo &printerInfo, PrinterS
 bool PrintServiceAbility::RefreshVirtualPrinter()
 {
     auto printCupsClient = DelayedSingleton<PrintCupsClient>::GetInstance();
-    if (printCupsClient == nullptr) {
-        PRINT_HILOGW("printCupsClient is null");
-        return false;
-    }
-    std::string printerId = VIRTUAL_PRINTER_ID;
-    std::string printerUri = VIRTUAL_PRINTER_SCHEME + "://";
-    std::string printerName = VIRTUAL_PRINTER_NAME;
-    std::string standardName = PrintUtil::StandardizePrinterName(printerName);
-    std::string ppdName = VIRTUAL_PRINTER_PPD;
-    std::string ppdHashCode = printCupsClient->GetPpdHashCode(ppdName);
+    std::string ppdHashCode = printCupsClient != nullptr ? printCupsClient->GetPpdHashCode(VIRTUAL_PRINTER_PPD) : "";
     if (ppdHashCode.empty()) {
-        PRINT_HILOGW("The ppd of virtual printer is incorrect");
+        PRINT_HILOGW("printCupsClient is null or the ppd of virtual printer is incorrect");
         return false;
     }
     std::lock_guard<std::recursive_mutex> lock(apiMutex_);
+    std::string printerUri = VIRTUAL_PRINTER_SCHEME + "://";
+    std::string printerName = VIRTUAL_PRINTER_NAME;
+    std::string standardName = PrintUtil::StandardizePrinterName(printerName);
     PrinterInfo printerInfo;
-    if (PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, printerInfo) &&
+    if (PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(VIRTUAL_PRINTER_ID, printerInfo) &&
         printerInfo.GetPpdHashCode() == ppdHashCode &&
-        printCupsClient->IsPrinterExist(printerUri.c_str(), standardName.c_str(), ppdName.c_str())) {
+        printCupsClient->IsPrinterExist(printerUri.c_str(), standardName.c_str(), VIRTUAL_PRINTER_PPD.c_str())) {
         PRINT_HILOGI("virtual printer has added.");
+        if (!printerInfo.HasBundleName()) {
+            printerInfo.SetBundleName(PrintUtils::GetExtensionId(VIRTUAL_PRINTER_ID));
+            PrintDataRepository::GetInstance().InsertAddedPrinter(VIRTUAL_PRINTER_ID, printerInfo);
+            PrintDataRepository::GetInstance().SavePrinterFile(VIRTUAL_PRINTER_ID);
+        }
         UpdatePrinterStatus(printerInfo, PRINTER_STATUS_IDLE);
         return true;
     }
-    int32_t result = printCupsClient->AddPrinterToCupsWithSpecificPpd(printerUri, printerName, ppdName);
+    int32_t result = printCupsClient->AddPrinterToCupsWithSpecificPpd(printerUri, printerName, VIRTUAL_PRINTER_PPD);
     if (result != E_PRINT_NONE) {
         PRINT_HILOGW("AddPrinterToCupsWithSpecificPpd error = %{public}d.", result);
         return false;
     }
     PrinterCapability printerCaps;
-    result = printCupsClient->QueryPrinterCapabilityFromPPD(printerName, printerCaps, ppdName);
+    result = printCupsClient->QueryPrinterCapabilityFromPPD(printerName, printerCaps, VIRTUAL_PRINTER_PPD);
     if (result != E_PRINT_NONE) {
         PRINT_HILOGW("QueryPrinterCapabilityFromPPD error = %{public}d.", result);
         printCupsClient->DeleteCupsPrinter(standardName.c_str());
         return false;
     }
-    printerInfo.SetPrinterId(printerId);
+    printerInfo.SetPrinterId(VIRTUAL_PRINTER_ID);
+    printerInfo.SetBundleName(PrintUtils::GetExtensionId(VIRTUAL_PRINTER_ID));
     printerInfo.SetPrinterName(printerName);
     printerInfo.SetUri(printerUri);
     printerInfo.SetCapability(printerCaps);
     printerInfo.SetPrinterStatus(PRINTER_STATUS_IDLE);
     printerInfo.SetPpdHashCode(ppdHashCode);
     BuildPrinterPreference(printerInfo);
-    PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, printerInfo);
-    PrintDataRepository::GetInstance().SavePrinterFile(printerId);
+    PrintDataRepository::GetInstance().InsertAddedPrinter(VIRTUAL_PRINTER_ID, printerInfo);
+    PrintDataRepository::GetInstance().SavePrinterFile(VIRTUAL_PRINTER_ID);
     UpdatePrinterStatus(printerInfo, PRINTER_STATUS_IDLE);
     return true;
 }
@@ -1058,57 +1062,6 @@ int32_t PrintServiceAbility::DestroyExtension()
     return E_PRINT_NONE;
 }
 
-int32_t PrintServiceAbility::AddRawPrinter(PrinterInfo &info)
-{
-    if (!CheckPermission(PERMISSION_NAME_PRINT_JOB)) {
-        PRINT_HILOGE("no permission to access print service");
-        return E_PRINT_NO_PERMISSION;
-    }
-    ManualStart();
-    PRINT_HILOGI("AddRawPrinter start.");
-    std::lock_guard<std::recursive_mutex> lock(apiMutex_);
-#ifdef EDM_PRINT_POLICY_ENABLE
-    if (!EdmPrintPolicyManager::GetInstance().IsPrinterAllowedEdm(info)) {
-        PRINT_HILOGI("AddRawPrinter blocked by EDM Policy");
-        ReportPrinterBlockedEvent(PrintUtils::ExtractIpFromUri(
-            info.HasUri() ? info.GetUri() : ""), info.GetPrinterName());
-        return E_PRINT_EDM_POLICY_RESTRICTED;
-    }
-#endif
-    std::string extensionId = DelayedSingleton<PrintBMSHelper>::GetInstance()->QueryCallerBundleName();
-    PRINT_HILOGD("extensionId = %{public}s", extensionId.c_str());
-    if (extensionId.find(RAW_PPD_DRIVER) != std::string::npos) {
-        PRINT_HILOGD("QueryCallerBundleName error, contains RAW_PPD_DRIVER.");
-        return E_PRINT_INVALID_EXTENSION;
-    }
-    std::string printerId = info.GetPrinterId();
-    std::string globalPrinterId = PrintUtils::GetGlobalId(extensionId, printerId);
-    std::string rawGlobalPrinterId = RAW_PPD_DRIVER + RAW_GLOBAL_ID_DELIMITER + globalPrinterId;
-    PRINT_HILOGD("AddRawPrinter printerId = %{public}s", rawGlobalPrinterId.c_str());
-    info.SetPrinterId(rawGlobalPrinterId);
-    std::string printerName = RenamePrinterWhenAdded(info);
-    PRINT_HILOGI("[Printer: %{public}s]", printerName.c_str());
-    info.SetPrinterName(printerName);
-
-    Json::Value optionJson;
-    optionJson["driver"] = "RAW";
-    int32_t ret = DelayedSingleton<PrintCupsClient>::GetInstance()->AddPrinterToCupsWithSpecificPpd(
-        info.GetUri(), printerName, RAW_PPD_NAME);
-    std::string option = PrintJsonUtil::WriteString(optionJson);
-    PRINT_HILOGD("AddRawPrinter option: %{public}s", PrintUtils::AnonymizeJobOption(option).c_str());
-    info.SetOption(option);
-
-    if (ret != E_PRINT_NONE) {
-        PRINT_HILOGE("Failed to add raw printer, ret = [%{public}d]", ret);
-        return ret;
-    }
-
-    std::shared_ptr<PrinterInfo> infoptr = std::make_shared<PrinterInfo>(info);
-    OnPrinterAddedToCups(infoptr, RAW_PPD_NAME);
-    PRINT_HILOGI("AddRawPrinter success.");
-    return E_PRINT_NONE;
-}
-
 int32_t PrintServiceAbility::QueryAllExtension(std::vector<PrintExtensionInfo> &extensionInfos)
 {
     if (!CheckPermission(PERMISSION_NAME_PRINT)) {
@@ -1220,33 +1173,6 @@ int32_t PrintServiceAbility::QueryAddedPrinter(std::vector<std::string> &printer
     return E_PRINT_NONE;
 }
 
-int32_t PrintServiceAbility::QueryRawAddedPrinter(std::vector<std::string> &printerList)
-{
-    if (!CheckPermission(PERMISSION_NAME_PRINT)) {
-        PRINT_HILOGE("no permission to access print service");
-        return E_PRINT_NO_PERMISSION;
-    }
-    ManualStart();
-    std::lock_guard<std::recursive_mutex> lock(apiMutex_);
-    PRINT_HILOGD("QueryRawAddedPrinter started.");
-    std::vector<std::string> printerNameList;
-    PrintDataRepository::GetInstance().GetRawAddedPrinterListFromSystemData(printerNameList);
-    if (printerNameList.size() <= 0) {
-        PRINT_HILOGW("no added raw printerId");
-        return E_PRINT_NONE;
-    }
-    for (uint32_t i = 0; i < printerNameList.size(); i++) {
-        PRINT_HILOGD("QueryRawAddedPrinter in printerName %{public}s", printerNameList[i].c_str());
-        std::string printerId = PrintDataRepository::GetInstance().QueryPrinterIdByStandardizeName(printerNameList[i]);
-        PRINT_HILOGD("QueryRawAddedPrinter in printerId %{public}s", printerId.c_str());
-        if (printerId.empty()) {
-            continue;
-        }
-        printerList.push_back(printerId);
-    }
-    return E_PRINT_NONE;
-}
-
 void PrintServiceAbility::BackfillCustomPageSizeRangeIfNeeded(const std::string &printerId, PrinterInfo &printer)
 {
     if (!NeedFillCustomPageSizeRange(printer)) {
@@ -1288,6 +1214,12 @@ int32_t PrintServiceAbility::QueryPrinterInfoByPrinterId(const std::string &prin
         if (ret != 0) {
             PRINT_HILOGE("cups QueryPrinterInfoByPrinterId fail, ret = %{public}d", ret);
             return E_PRINT_INVALID_PRINTER;
+        }
+    }
+    if (!info.HasBundleName()) {
+        auto discoveredInfo = PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(printerId);
+        if (discoveredInfo != nullptr && discoveredInfo->HasBundleName()) {
+            info.SetBundleName(discoveredInfo->GetBundleName());
         }
     }
     PRINT_HILOGI("[Printer: %{public}s] QueryPrinterInfoByPrinterId printerStatus: %{public}d",
@@ -1756,6 +1688,7 @@ int32_t PrintServiceAbility::SetPrinterPreference(const std::string &printerId, 
         PRINT_HILOGW("cannot find printer info by printerId");
         return E_PRINT_INVALID_PRINTER;
     }
+    InjectUserCustomPageSizes(printerId, printerInfo);
     SendPrinterEventChangeEvent(PRINTER_EVENT_INFO_CHANGED, printerInfo);
     SendPrinterEventChangeEvent(PRINTER_EVENT_PREFERENCE_CHANGED, printerInfo);
     SendPrinterChangeEvent(PRINTER_EVENT_PREFERENCE_CHANGED, printerInfo);
@@ -1967,11 +1900,6 @@ bool PrintServiceAbility::UpdatePrintJobOptionByPrinterId(PrintJob &printJob)
     printJob.GetPageSize(pageSize);
     UpdatePageSizeNameWithPrinterInfo(printerInfo, pageSize);
     printJob.SetPageSize(pageSize);
-    if (ValidateCustomPageSize(printerInfo, pageSize) != E_PRINT_NONE) {
-        PRINT_HILOGE("custom page size validation failed, printerId=%{public}s, pageSizeId=%{public}s",
-            PrintUtils::AnonymizePrinterId(printJob.GetPrinterId()).c_str(), pageSize.GetId().c_str());
-        return false;
-    }
     std::string updatedOption = PrintJsonUtil::WriteString(infoJson);
     PRINT_HILOGD("Updated print job option: %{public}s", PrintUtils::AnonymizeJobOption(updatedOption).c_str());
     printJob.SetOption(updatedOption);
@@ -2973,6 +2901,15 @@ int32_t PrintServiceAbility::AdapterGetFileCallBack(const std::string &jobId, ui
 
 void PrintServiceAbility::HandleJobBlockedState(const std::shared_ptr<PrintJob> &printJob, uint32_t subState)
 {
+    if (subState == PRINT_JOB_BLOCKED_OFFLINE) {
+        std::string printerId = printJob->GetPrinterId();
+        PrinterInfo addedPrinter;
+        if (PrintUtil::startsWith(printerId, VENDOR_MANAGER_PREFIX + VENDOR_WLAN_GROUP + GLOBAL_ID_DELIMITER) &&
+            PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, addedPrinter) &&
+            !DelayedSingleton<PrintCupsClient>::GetInstance()->IsIpAddress(addedPrinter.GetPrinterName().c_str())) {
+            RemoveSinglePrinterInfo(printerId);
+        }
+    }
     AddPrintJobToHistoryList(printJob);
     ReportBlockedAuditEvent(printJob, subState);
 #ifdef HAVE_PRINT_FAILURE_AI_NOTIFIER
@@ -3093,30 +3030,36 @@ void PrintServiceAbility::ClosePrintJobFd(const std::shared_ptr<PrintJob> &print
 void PrintServiceAbility::ReportPrinterIdle(const std::string &printerId)
 {
     auto iter = printerJobMap_.find(printerId);
-    if (iter == printerJobMap_.end() || iter->second.empty()) {
-        std::shared_ptr<PrinterInfo> printerInfo;
-        auto discoveredInfo = PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(printerId);
-        if (discoveredInfo != nullptr) {
-            printerInfo = std::make_shared<PrinterInfo>(*discoveredInfo);
-        } else {
-            auto printCupsClient = DelayedSingleton<PrintCupsClient>::GetInstance();
-            if (printCupsClient != nullptr) {
-                printerInfo = printCupsClient->QueryUsbPrinterInfoByPrinterId(printerId);
-            } else {
-                PRINT_HILOGE("printCupsClient is nullptr");
-            }
-        }
-        if (printerInfo != nullptr) {
+    if (iter != printerJobMap_.end() && !iter->second.empty()) {
+        return;
+    }
+    auto discoveredInfo = PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(printerId);
+    if (discoveredInfo != nullptr) {
+        // 发现列表条目不等于设备可达（已添加打印机不会因广播超时被移除），
+        // 仅在已添加状态为 BUSY 时释放为 IDLE，避免任务结束时把 UNAVAILABLE 覆盖回在线
+        PrinterInfo addedPrinterInfo;
+        if (PrintDataRepository::GetInstance().QueryPrinterInfoById(printerId, addedPrinterInfo) &&
+            addedPrinterInfo.GetPrinterStatus() == PRINTER_STATUS_BUSY) {
+            auto printerInfo = std::make_shared<PrinterInfo>(*discoveredInfo);
             UpdatePrinterStatus(*printerInfo, PRINTER_STATUS_IDLE);
-        } else {
-            PrinterInfo addedPrinterInfo;
-            if (!PrintDataRepository::GetInstance().QueryPrinterInfoById(printerId, addedPrinterInfo)) {
-                return;
-            }
-            if (addedPrinterInfo.GetPrinterStatus() == PRINTER_STATUS_BUSY) {
-                UpdatePrinterStatus(addedPrinterInfo, PRINTER_STATUS_IDLE);
-            }
         }
+        return;
+    }
+    std::shared_ptr<PrinterInfo> printerInfo = nullptr;
+    auto printCupsClient = DelayedSingleton<PrintCupsClient>::GetInstance();
+    if (printCupsClient != nullptr) {
+        printerInfo = printCupsClient->QueryUsbPrinterInfoByPrinterId(printerId);
+    } else {
+        PRINT_HILOGE("printCupsClient is nullptr");
+    }
+    if (printerInfo != nullptr) {
+        UpdatePrinterStatus(*printerInfo, PRINTER_STATUS_IDLE);
+        return;
+    }
+    PrinterInfo addedPrinterInfo;
+    if (PrintDataRepository::GetInstance().QueryPrinterInfoById(printerId, addedPrinterInfo) &&
+        addedPrinterInfo.GetPrinterStatus() == PRINTER_STATUS_BUSY) {
+        UpdatePrinterStatus(addedPrinterInfo, PRINTER_STATUS_IDLE);
     }
 }
 
@@ -5022,14 +4965,21 @@ int32_t PrintServiceAbility::AddSinglePrinterInfo(const PrinterInfo &info, const
 {
     auto infoPtr = std::make_shared<PrinterInfo>(info);
     infoPtr->SetPrinterId(PrintUtils::GetGlobalId(extensionId, infoPtr->GetPrinterId()));
+    infoPtr->SetBundleName(extensionId);
     PRINT_HILOGI("[Printer: %{public}s] AddSinglePrinterInfo start",
         PrintUtils::AnonymizePrinterId(infoPtr->GetPrinterId()).c_str());
-    if (PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(infoPtr->GetPrinterId()) == nullptr) {
+    auto discoveredInfo = PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(infoPtr->GetPrinterId());
+    if (discoveredInfo == nullptr) {
         PRINT_HILOGI("new printer, add it");
         infoPtr->DumpInfo();
         infoPtr->SetPrinterState(PRINTER_ADDED);
         PrintDataRepository::GetInstance().AddPrinterToDiscovery(infoPtr);
     } else {
+        if (!discoveredInfo->HasBundleName()) {
+            PrinterInfo updatedDiscovered = *discoveredInfo;
+            updatedDiscovered.SetBundleName(extensionId);
+            PrintDataRepository::GetInstance().UpdateDiscoveredPrinterInfo(infoPtr->GetPrinterId(), updatedDiscovered);
+        }
         PrintDataRepository::GetInstance().SetDiscoveredPrinterState(infoPtr->GetPrinterId(), PRINTER_ADDED);
     }
     infoPtr->SetPrinterState(PRINTER_ADDED);
@@ -5067,6 +5017,7 @@ bool PrintServiceAbility::UpdateSinglePrinterInfo(const PrinterInfo &info, const
     PrinterInfo printerInfo = info;
     printerInfo.SetPrinterState(PRINTER_UPDATE_CAP);
     printerInfo.SetPrinterId(printExtId);
+    printerInfo.SetBundleName(extensionId);
 
     // Query complete printer capability from PPD file to fix incomplete capability issue.
     // External applications may provide incomplete printer capability information,
@@ -5218,6 +5169,7 @@ std::shared_ptr<PrinterInfo> PrintServiceAbility::HandleNewPrinterDiscovery(cons
     }
 
     printerInfo->SetPrinterId(globalPrinterId);
+    FillVendorBundleNameIfAbsent(globalPrinterId, *printerInfo);
     PrintDataRepository::GetInstance().AddPrinterToDiscovery(printerInfo);
 
     PRINT_HILOGD("HandleNewPrinterDiscovery completed");
@@ -5261,6 +5213,7 @@ bool PrintServiceAbility::UpdateVendorPrinterToDiscovery(const std::string &glob
         printerInfo = info;
         printerInfo.SetPrinterId(globalPrinterId);
         SyncAddedPrinterInfo(globalPrinterId, printerInfo);
+        FillVendorBundleNameIfAbsent(globalPrinterId, printerInfo);
         PrintDataRepository::GetInstance().AddPrinterToDiscovery(std::make_shared<PrinterInfo>(printerInfo));
         return true;
     }
@@ -5271,6 +5224,7 @@ bool PrintServiceAbility::UpdateVendorPrinterToDiscovery(const std::string &glob
         printerInfo = info;
         printerInfo.SetPrinterId(globalPrinterId);
         SyncAddedPrinterInfo(globalPrinterId, printerInfo);
+        FillVendorBundleNameIfAbsent(globalPrinterId, printerInfo);
         PrintDataRepository::GetInstance().UpdateDiscoveredPrinterInfo(globalPrinterId, printerInfo);
     }
     return true;
@@ -5523,6 +5477,7 @@ bool PrintServiceAbility::AddIpPrinterToSystemData(const std::string &globalVend
         PrinterInfo printerInfo = info;
         SyncAddedPrinterInfo(globalPrinterId, printerInfo);
         printerInfo.SetPrinterId(globalPrinterId);
+        FillVendorBundleNameIfAbsent(globalPrinterId, printerInfo);
         PrintDataRepository::GetInstance().AddIpPrinterToList(std::make_shared<PrinterInfo>(printerInfo));
     }
     return true;
@@ -5787,6 +5742,7 @@ int32_t PrintServiceAbility::QueryVendorPrinterInfo(const std::string &globalPri
     auto discoveredInfo = PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(globalPrinterId);
     if (discoveredInfo != nullptr && discoveredInfo->HasCapability()) {
         info = *discoveredInfo;
+        FillVendorBundleNameIfAbsent(globalPrinterId, info);
         return E_PRINT_NONE;
     }
     const int waitTimeout = 5000;
@@ -5796,9 +5752,21 @@ int32_t PrintServiceAbility::QueryVendorPrinterInfo(const std::string &globalPri
     discoveredInfo = PrintDataRepository::GetInstance().QueryDiscoveredPrinterInfoById(globalPrinterId);
     if (discoveredInfo != nullptr && discoveredInfo->HasCapability()) {
         info = *discoveredInfo;
+        FillVendorBundleNameIfAbsent(globalPrinterId, info);
         return E_PRINT_NONE;
     }
     return E_PRINT_INVALID_PRINTER;
+}
+
+void PrintServiceAbility::FillVendorBundleNameIfAbsent(const std::string &printerId, PrinterInfo &info) const
+{
+    if (info.HasBundleName()) {
+        return;
+    }
+    std::string extensionId = PrintUtils::GetExtensionId(printerId);
+    if (!VendorManager::ExtractVendorName(extensionId).empty()) {
+        info.SetBundleName(extensionId);
+    }
 }
 
 int32_t PrintServiceAbility::TryConnectPrinterByIp(const std::string &params)
@@ -6108,79 +6076,6 @@ void PrintServiceAbility::UpdatePageSizeNameWithPrinterInfo(PrinterInfo &printer
     }
 }
 
-int32_t PrintServiceAbility::ValidateCustomPageSize(PrinterInfo &printerInfo, const PrintPageSize &pageSize)
-{
-    PrintPageSize matchedPageSize;
-    if (PrintPageSize::FindPageSizeById(pageSize.GetId(), matchedPageSize)) {
-        return E_PRINT_NONE;
-    }
-    PrinterCapability printerCapability;
-    printerInfo.GetCapability(printerCapability);
-    std::vector<PrintPageSize> supportedPageSizeList;
-    printerCapability.GetSupportedPageSize(supportedPageSizeList);
-    for (const auto &supportedPageSize : supportedPageSizeList) {
-        if (supportedPageSize.GetId() == pageSize.GetId()) {
-            return E_PRINT_NONE;
-        }
-    }
-    CustomPageSizeRange range;
-    int32_t ret = GetCustomPageSizeRangeFromCapability(printerCapability, range);
-    if (ret != E_PRINT_NONE) {
-        return ret;
-    }
-    uint32_t w = pageSize.GetWidth();
-    uint32_t h = pageSize.GetHeight();
-    // Open interval: values equal to minWidth/maxWidth/minHeight/maxHeight are rejected.
-    if (w < range.minWidth || w > range.maxWidth ||
-        h < range.minHeight || h > range.maxHeight) {
-        PRINT_HILOGE("custom page size out of range: w=%{public}u, h=%{public}u, "
-            "range=[%{public}u,%{public}u]x[%{public}u,%{public}u]",
-            w, h, range.minWidth, range.maxWidth, range.minHeight, range.maxHeight);
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    PRINT_HILOGI("custom page size validated: w=%{public}u, h=%{public}u", w, h);
-    return E_PRINT_NONE;
-}
-
-int32_t PrintServiceAbility::GetCustomPageSizeRangeFromCapability(const PrinterCapability &printerCapability,
-    CustomPageSizeRange &range)
-{
-    if (!printerCapability.HasOption()) {
-        PRINT_HILOGE("printer capability has no option, custom page size not supported");
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    Json::Value optionJson;
-    if (!PrintJsonUtil::Parse(printerCapability.GetOption(), optionJson) || !optionJson.isObject()) {
-        std::string optionStr = printerCapability.GetOption();
-        PRINT_HILOGE("failed to parse printer capability option: %{public}s", optionStr.c_str());
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    if (!PrintJsonUtil::IsMember(optionJson, CUSTOM_PAGE_SIZE_RANGE_KEY) ||
-        !optionJson[CUSTOM_PAGE_SIZE_RANGE_KEY].isObject()) {
-        PRINT_HILOGE("printer does not support custom page size");
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    Json::Value rangeJson = optionJson[CUSTOM_PAGE_SIZE_RANGE_KEY];
-    if (!PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MIN_WIDTH) ||
-        !PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MAX_WIDTH) ||
-        !PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MIN_HEIGHT) ||
-        !PrintJsonUtil::IsMember(rangeJson, CUSTOM_PAGE_SIZE_MAX_HEIGHT)) {
-        PRINT_HILOGE("customPageSizeRange is incomplete");
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    range.minWidth = rangeJson[CUSTOM_PAGE_SIZE_MIN_WIDTH].asUInt();
-    range.maxWidth = rangeJson[CUSTOM_PAGE_SIZE_MAX_WIDTH].asUInt();
-    range.minHeight = rangeJson[CUSTOM_PAGE_SIZE_MIN_HEIGHT].asUInt();
-    range.maxHeight = rangeJson[CUSTOM_PAGE_SIZE_MAX_HEIGHT].asUInt();
-    if (range.minWidth > range.maxWidth || range.minHeight > range.maxHeight) {
-        PRINT_HILOGE("invalid customPageSizeRange: minWidth=%{public}u, maxWidth=%{public}u, "
-            "minHeight=%{public}u, maxHeight=%{public}u",
-            range.minWidth, range.maxWidth, range.minHeight, range.maxHeight);
-        return E_PRINT_INVALID_PARAMETER;
-    }
-    return E_PRINT_NONE;
-}
-
 void PrintServiceAbility::UpdatePrintJobOptionWithPrinterPreferences(
     Json::Value &jobOptions, const PrinterPreferences &preferences, const PrinterUserPreferences &userPrefs)
 {
@@ -6376,13 +6271,14 @@ int32_t PrintServiceAbility::AddPrinterByPrinterDriver(const std::string &printe
         return E_PRINT_INVALID_PARAMETER;
     }
 
-    std::string customDriverPrefix = VENDOR_MANAGER_PREFIX + VENDOR_CUSTOM_DRIVER + RAW_GLOBAL_ID_DELIMITER;
+    std::string customDriverPrefix = VENDOR_MANAGER_PREFIX + VENDOR_CUSTOM_DRIVER + ".";
     std::string standardizedName = PrintUtil::StandardizePrinterName(printerName);
     std::string printerId = customDriverPrefix + bundleName + GLOBAL_ID_DELIMITER + standardizedName;
     auto printerInfo = std::make_shared<PrinterInfo>();
     printerInfo->SetPrinterId(printerId);
     printerInfo->SetPrinterName(printerName);
     printerInfo->SetUri(uri);
+    printerInfo->SetBundleName(bundleName);
 
     std::string finalPrinterName = RenamePrinterWhenAdded(*printerInfo);
     printerInfo->SetPrinterName(finalPrinterName);
@@ -6955,10 +6851,17 @@ int32_t PrintServiceAbility::GetPrinterPreference(const std::string &printerId, 
         printerPreference.SetVendorOptions(mergedVendorOptions);
     }
     std::string option = printerPreference.GetOption();
-    Json::Value opsJson;
-    if (!option.empty() && PrintJsonUtil::Parse(option, opsJson)) {
+    Json::Value opsJson(Json::objectValue);
+    bool hasValidOption = !option.empty() && PrintJsonUtil::Parse(option, opsJson);
+    if (hasValidOption) {
         DecryptAndFillCustomOptionsToJson(userPrefs, opsJson);
-        printerPreference.SetOption(PrintJsonUtil::WriteString(opsJson));
+    }
+    PrintCustomPageSizeUtil::UpdateOptionWithCustomPageSizes(userPrefs, printerPreference,
+        opsJson, hasValidOption);
+    if (userPrefs.HasDefaultCustomPageSizeId()) {
+        printerPreference.SetDefaultPageSizeId(userPrefs.GetDefaultCustomPageSizeId());
+        PRINT_HILOGD("GetPrinterPreference inject user default custom page size: %{public}s",
+            userPrefs.GetDefaultCustomPageSizeId().c_str());
     }
     PRINT_HILOGI("GetPrinterPreference end.");
     return E_PRINT_NONE;

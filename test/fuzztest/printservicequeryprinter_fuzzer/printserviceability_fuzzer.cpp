@@ -75,15 +75,6 @@ void TestQueryAddedPrinter(const uint8_t *data, size_t size, FuzzedDataProvider 
     PrintServiceAbility::GetInstance()->QueryAddedPrinter(printerNameList);
 }
 
-void TestQueryRawAddedPrinter(const uint8_t *data, size_t size, FuzzedDataProvider *dataProvider)
-{
-    std::string printerName = dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH);
-    std::vector<std::string> printerNameList;
-    printerNameList.push_back(printerName);
-
-    PrintServiceAbility::GetInstance()->QueryRawAddedPrinter(printerNameList);
-}
-
 void TestQueryPrinterProperties(const uint8_t *data, size_t size, FuzzedDataProvider *dataProvider)
 {
     std::string printerId = dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH);
@@ -148,8 +139,7 @@ void TestAllFunction(const uint8_t *data, size_t size, FuzzedDataProvider *dataP
         &TestUpdatePrintJobState,
         &TestSetPrinterPreference,
         &TestSetDefaultPrinter,
-        &TestDeletePrinterFromCups,
-        &TestQueryRawAddedPrinter
+        &TestDeletePrinterFromCups
     };
     
     TestHandler handler = dataProvider->PickValueInArray(tasks);

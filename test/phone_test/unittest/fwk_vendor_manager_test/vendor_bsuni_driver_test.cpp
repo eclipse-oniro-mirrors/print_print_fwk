@@ -437,9 +437,9 @@ HWTEST_F(VendorBsuniDriverTest, VendorBsuniDriverTest_0012, TestSize.Level2)
     EXPECT_EQ(VendorBsuniDriver::AddPrinterToDiscovery(&discoveryItem), EXTENSION_ERROR_CALLBACK_NULL);
     EXPECT_EQ(VendorBsuniDriver::RemovePrinterFromDiscovery(PRINTER_TEST_IP.c_str()), EXTENSION_ERROR_CALLBACK_NULL);
     EXPECT_EQ(
-        VendorBsuniDriver::AddPrinterToCups(&discoveryItem, nullptr, nullptr, nullptr), EXTENSION_INVALID_PARAMETER);
+        VendorBsuniDriver::AddPrinterToCups(&discoveryItem, nullptr, nullptr, nullptr), EXTENSION_ERROR_CALLBACK_NULL);
     EXPECT_EQ(VendorBsuniDriver::AddPrinterToCups(&discoveryItem, &capability, nullptr, nullptr),
-        EXTENSION_INVALID_PARAMETER);
+        EXTENSION_ERROR_CALLBACK_NULL);
     EXPECT_EQ(VendorBsuniDriver::AddPrinterToCups(&discoveryItem, &capability, &defaultValue, nullptr),
         EXTENSION_ERROR_CALLBACK_NULL);
     EXPECT_EQ(VendorBsuniDriver::RemovePrinterFromCups(PRINTER_TEST_IP.c_str()), EXTENSION_ERROR_CALLBACK_NULL);

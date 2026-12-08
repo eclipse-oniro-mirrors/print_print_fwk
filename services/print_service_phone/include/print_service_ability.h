@@ -74,7 +74,6 @@ public:
     int32_t CancelPrintJob(const std::string &jobId) override;
     int32_t RestartPrintJob(const std::string &jobId) override;
     int32_t AddPrinters(const std::vector<PrinterInfo> &printerInfos) override;
-    int32_t AddRawPrinter(PrinterInfo &info) override;
     int32_t RemovePrinters(const std::vector<std::string> &printerIds) override;
     int32_t UpdatePrinters(const std::vector<PrinterInfo> &printerInfos) override;
     int32_t UpdatePrinterState(const std::string &printerId, uint32_t state) override;
@@ -112,7 +111,6 @@ public:
     bool QueryAddedPrinterInfoByPrinterId(const std::string &printerId, PrinterInfo &printer);
 
     int32_t QueryAddedPrinter(std::vector<std::string> &printerNameList) override;
-    int32_t QueryRawAddedPrinter(std::vector<std::string> &printerNameList) override;
     int32_t QueryPrinterProperties(const std::string &printerId, const std::vector<std::string> &keyList,
         std::vector<std::string> &valueList) override;
     int32_t StartNativePrintJob(PrintJob &printJob) override;
@@ -355,6 +353,7 @@ private:
     int32_t StartCupsPrintJob(const std::shared_ptr<PrintJob> &printJob);
     bool CheckDeviceAndAccountPermission(const std::shared_ptr<PrintJob> &printJob);
     int32_t QueryVendorPrinterInfo(const std::string &globalPrinterId, PrinterInfo &info);
+    void FillVendorBundleNameIfAbsent(const std::string &printerId, PrinterInfo &info) const;
     int32_t TryConnectPrinterByIp(const std::string &params);
     std::string RenamePrinterWhenAdded(const PrinterInfo &info);
     void ReportPrinterIdle(const std::string &printerId);

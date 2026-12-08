@@ -32,6 +32,7 @@ const std::string SCAN_DEVICE_DEL = "scanDeviceDel";
 napi_value NapiInnerScan::InitScan(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("Enter InitScan---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.init", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ZERO, " should 0 parameter!", napi_invalid_arg);
@@ -57,6 +58,7 @@ napi_value NapiInnerScan::InitScan(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::ExitScan(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("Enter ExitScan---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.exit", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ZERO, " should 0 parameter!", napi_invalid_arg);
@@ -82,6 +84,7 @@ napi_value NapiInnerScan::ExitScan(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::GetScannerList(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("Enter GetScannerList---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.startScannerDiscovery", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ZERO, " should 0 parameter!", napi_invalid_arg);
@@ -114,6 +117,7 @@ napi_value NapiInnerScan::GetScannerList(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::OpenScanner(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to OpenScanner");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.openScanner", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ONE, " should 1 parameter!", napi_invalid_arg);
@@ -145,6 +149,7 @@ napi_value NapiInnerScan::OpenScanner(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::CloseScanner(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGD("start to CloseScanner");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.closeScanner", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ONE, " should 1 parameter!", napi_invalid_arg);
@@ -176,6 +181,7 @@ napi_value NapiInnerScan::CloseScanner(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::SetScanOption(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGD("Enter SetScanOption---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.setScannerParameter", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_THREE, " should 3 parameter!", napi_invalid_arg);
@@ -222,6 +228,7 @@ napi_value NapiInnerScan::SetScanOption(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::SetScanAutoOption(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGD("Enter SetScanAutoOption---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.setScanAutoOption", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_TWO, " should 2 parameter!", napi_invalid_arg);
@@ -261,6 +268,7 @@ napi_value NapiInnerScan::SetScanAutoOption(napi_env env, napi_callback_info inf
 napi_value NapiInnerScan::GetScanOption(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGD("Enter GetScanOption---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.getScannerCurrentSetting", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_TWO, " should 2 parameter!", napi_invalid_arg);
@@ -300,6 +308,7 @@ napi_value NapiInnerScan::GetScanOption(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::GetScanParameters(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to GetScanParameters");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.getScannerParameter", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ONE, " should 1 parameter!", napi_invalid_arg);
@@ -334,6 +343,7 @@ napi_value NapiInnerScan::GetScanParameters(napi_env env, napi_callback_info inf
 napi_value NapiInnerScan::StartScan(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to StartScan");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.startScan", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_TWO, " should 2 parameter!", napi_invalid_arg);
@@ -370,6 +380,7 @@ napi_value NapiInnerScan::StartScan(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::CancelScan(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to CancelScan");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.cancelScan", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ONE, " should 1 parameter!", napi_invalid_arg);
@@ -401,6 +412,7 @@ napi_value NapiInnerScan::CancelScan(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::On(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("Enter on---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.on", SCAN_API_COUNTED);
     size_t argc = NapiScanUtils::MAX_ARGC;
     napi_value argv[NapiScanUtils::MAX_ARGC] = { nullptr };
     if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok ||
@@ -441,6 +453,7 @@ napi_value NapiInnerScan::On(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::Off(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGD("Enter off---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.off", SCAN_API_COUNTED);
     size_t argc = NapiScanUtils::MAX_ARGC;
     napi_value argv[NapiScanUtils::MAX_ARGC] = { nullptr };
     if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok ||
@@ -473,6 +486,7 @@ napi_value NapiInnerScan::Off(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::GetScanProgress(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to GetScanProgress");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.getPictureScanProgress", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ONE, " should 1 parameter!", napi_invalid_arg);
@@ -503,6 +517,7 @@ napi_value NapiInnerScan::GetScanProgress(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::AddScanner(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to AddScanner");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.addScanner", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_TWO, " should 2 parameter!", napi_invalid_arg);
@@ -550,6 +565,7 @@ napi_value NapiInnerScan::AddScanner(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::DeleteScanner(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGI("start to DeleteScanner");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.deleteScanner", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_TWO, " should 2 parameter!", napi_invalid_arg);
@@ -598,6 +614,7 @@ napi_value NapiInnerScan::DeleteScanner(napi_env env, napi_callback_info info)
 napi_value NapiInnerScan::GetAddedScanner(napi_env env, napi_callback_info info)
 {
     SCAN_HILOGD("Enter GetAddedScanner---->");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.scan.getAddedScanners", SCAN_API_COUNTED);
     auto context = std::make_shared<NapiScanContext>();
     auto input = [context](napi_env env, size_t argc, napi_value *argv, napi_value self) -> napi_status {
         SCAN_ASSERT_BASE(env, argc == NapiScanUtils::ARGC_ZERO, " should 0 parameter!", napi_invalid_arg);

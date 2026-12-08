@@ -20,7 +20,7 @@ ohos_unittest("fwk_print_service_ability_driver_option_test") {
   module_out_path = module_output_path
   include_dirs = [
     "../common",
-    "../../fwk_inner_napi_test/mock",
+    "../../../common_test/unittest/fwk_inner_napi_test/mock",
     "../../service_test/mock",
     "${print_path}/frameworks/models/print_models/include",
     "${print_path}/frameworks/ohprint/include",

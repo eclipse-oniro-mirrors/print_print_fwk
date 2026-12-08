@@ -46,17 +46,6 @@ void TestAddPrinters(const uint8_t *data, size_t size, FuzzedDataProvider *dataP
     PrintServiceAbility::GetInstance()->AddPrinters(printerInfos);
 }
 
-void TestAddRawPrinter(const uint8_t *data, size_t size, FuzzedDataProvider *dataProvider)
-{
-    PrinterInfo printerInfo;
-    printerInfo.SetPrinterId(dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH));
-    printerInfo.SetPrinterName(dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH));
-    printerInfo.SetUri(dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH));
-    printerInfo.SetOption(JOB_OPTIONS);
-
-    PrintServiceAbility::GetInstance()->AddRawPrinter(printerInfo);
-}
-
 void TestRemovePrinters(const uint8_t *data, size_t size, FuzzedDataProvider *dataProvider)
 {
     std::vector<std::string> printerIds;
@@ -146,7 +135,6 @@ void TestAllFunction(const uint8_t *data, size_t size, FuzzedDataProvider *dataP
     using TestHandler = std::function<void(const uint8_t*, size_t, FuzzedDataProvider*)>;
     TestHandler tasks[] = {
         &TestAddPrinters,
-        &TestAddRawPrinter,
         &TestRemovePrinters,
         &TestUpdatePrinters,
         &TestUpdatePrinterState,

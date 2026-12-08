@@ -16,11 +16,15 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <fstream>
+#include <filesystem>
 #include <map>
 #include "printer_info.h"
 #define private public
 #include "print_system_data.h"
 #undef private
+#include "print_json_util.h"
+#include "utf8_sanitize.h"
+#include "print_cups_client.h"
 #include "print_log.h"
 #include "print_constant.h"
 
@@ -1608,53 +1612,6 @@ HWTEST_F(PrintSystemDataTest, PrintSystemDataTest_0104_NeedRename, TestSize.Leve
     EXPECT_EQ(printer.GetUri(), uri);
 }
 
-HWTEST_F(PrintSystemDataTest, PrintSystemDataTest_GetRawAddedPrinterListFromSystemData_HaveRawPrinter, TestSize.Level1)
-{
-    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
-    EXPECT_NE(systemData, nullptr);
-
-    std::string printerId = "printer_001";
-    std::string printerName = "RAW_Printer";
-    std::string printerUri = "ipp://test_printer";
-    PrinterInfo printerInfo;
-    printerInfo.SetPrinterId(printerId);
-    printerInfo.SetPrinterName(printerName);
-    printerInfo.SetUri(printerUri);
-
-    Json::Value optionJson;
-    optionJson["driver"]= "RAW";
-    std::string option = PrintJsonUtil::WriteString(optionJson);
-    printerInfo.SetOption(option);
-    systemData->addedPrinterMap_.Insert(printerId, std::make_shared<PrinterInfo>(printerInfo));
-    std::vector<std::string> printerNameList;
-    systemData->GetRawAddedPrinterListFromSystemData(printerNameList);
-    EXPECT_EQ(printerNameList.size(), 1);
-    EXPECT_EQ(printerNameList[0], printerName);
-}
-
-HWTEST_F(PrintSystemDataTest, PrintSystemDataTest_GetRawAddedPrinterListFromSystemData_NoRawPrinter, TestSize.Level1)
-{
-    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
-    EXPECT_NE(systemData, nullptr);
-    std::string printerId = "printer_002";
-    std::string printerName = "Non_RAW_Printer";
-    std::string printerUri = "ipp://test_printer";
-    PrinterInfo printerInfo;
-    printerInfo.SetPrinterId(printerId);
-    printerInfo.SetPrinterName(printerName);
-    printerInfo.SetUri(printerUri);
-
-    Json::Value optionJson;
-    optionJson["driver"] = "ipp";
-    std::string option = PrintJsonUtil::WriteString(optionJson);
-    printerInfo.SetOption(option);
-    systemData->addedPrinterMap_.Insert(printerId, std::make_shared<PrinterInfo>(printerInfo));
-
-    std::vector<std::string> printerNameList;
-    systemData->GetRawAddedPrinterListFromSystemData(printerNameList);
-    EXPECT_EQ(printerNameList.size(), 0);
-}
-
 HWTEST_F(PrintSystemDataTest, BuildPrinterPreferenceByDefault_WrongTypeValueInJson_HasDefaultPageSizeIdReturnFalse,
     TestSize.Level1)
 {
@@ -1843,6 +1800,29 @@ HWTEST_F(PrintSystemDataTest, ConvertJsonToPrinterInfoTest, TestSize.Level1)
     EXPECT_FALSE(systemData->ConvertJsonToPrinterInfo(object));
 }
 
+HWTEST_F(PrintSystemDataTest, ConvertJsonToPrinterInfo_NoScheme_DefaultAuto_Test, TestSize.Level1)
+{
+    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
+    Json::Value object;
+    object["id"] = "remote_printer_id";
+    object["name"] = "RemotePrinter";
+    object["uri"] = "SN1234567890";
+    object["maker"] = "TestMaker";
+    PpdInfo ppd;
+    ppd.SetPpdInfo("TestManu", "TestNick", "Test.ppd");
+    object["selectedDriver"] = ppd.ConvertToJson();
+    Json::Value capsJson;
+    capsJson["colorMode"] = 1;
+    capsJson["duplexMode"] = 1;
+    object["capability"] = capsJson;
+
+    ASSERT_TRUE(systemData->ConvertJsonToPrinterInfo(object));
+    PrinterInfo info;
+    ASSERT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId(object["id"].asString(), info));
+    EXPECT_EQ(info.GetUri(), object["uri"].asString());
+    EXPECT_EQ(info.GetSelectedProtocol(), "auto");
+}
+
 HWTEST_F(PrintSystemDataTest, GetWebPrinterListFromSystemDataTest, TestSize.Level1)
 {
     auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
@@ -1925,9 +1905,113 @@ HWTEST_F(PrintSystemDataTest, ParseInfoToPrinterJson_EmptyDeviceId, TestSize.Lev
 
     Json::Value printerJson;
     systemData->ParseInfoToPrinterJson(std::make_shared<PrinterInfo>(info), printerJson);
-    
+
     EXPECT_TRUE(printerJson.isMember("deviceId"));
     EXPECT_EQ(printerJson["deviceId"].asString(), "");
+}
+
+HWTEST_F(PrintSystemDataTest, ParseInfoToPrinterJson_WithBundleName, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    std::string bundleName = "com.example.printext";
+
+    PrinterInfo info;
+    info.SetPrinterId("com.example.printext:local_id");
+    info.SetPrinterName("TestPrinter");
+    info.SetBundleName(bundleName);
+
+    Json::Value printerJson;
+    systemData->ParseInfoToPrinterJson(std::make_shared<PrinterInfo>(info), printerJson);
+
+    EXPECT_TRUE(printerJson.isMember("bundleName"));
+    EXPECT_EQ(printerJson["bundleName"].asString(), bundleName);
+}
+
+HWTEST_F(PrintSystemDataTest, ParseInfoToPrinterJson_WithoutBundleName, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+
+    PrinterInfo info;
+    info.SetPrinterId("com.example.printext:local_id");
+    info.SetPrinterName("TestPrinter");
+
+    Json::Value printerJson;
+    systemData->ParseInfoToPrinterJson(std::make_shared<PrinterInfo>(info), printerJson);
+
+    EXPECT_FALSE(printerJson.isMember("bundleName"));
+}
+
+HWTEST_F(PrintSystemDataTest, ConvertInnerJsonToPrinterInfo_WithBundleName, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    std::string bundleName = "com.example.printext";
+
+    // The printerId prefix differs from the json bundleName on purpose:
+    // the persisted json value must take priority over the printerId fallback.
+    PrinterInfo info;
+    info.SetPrinterId("another.example:local_id");
+    Json::Value printerJson;
+    printerJson["bundleName"] = bundleName;
+    systemData->ConvertInnerJsonToPrinterInfo(printerJson, info);
+
+    EXPECT_TRUE(info.HasBundleName());
+    EXPECT_EQ(info.GetBundleName(), bundleName);
+}
+
+HWTEST_F(PrintSystemDataTest, ConvertInnerJsonToPrinterInfo_BundleName_FromPrinterId, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    std::string extId = "com.example.printext";
+
+    PrinterInfo info;
+    info.SetPrinterId(extId + ":local_id");
+    Json::Value printerJson;
+    systemData->ConvertInnerJsonToPrinterInfo(printerJson, info);
+
+    EXPECT_TRUE(info.HasBundleName());
+    EXPECT_EQ(info.GetBundleName(), extId);
+}
+
+HWTEST_F(PrintSystemDataTest, ConvertInnerJsonToPrinterInfo_BundleName_NonStringJsonFallsBack, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    std::string extId = "com.example.printext";
+
+    PrinterInfo info;
+    info.SetPrinterId(extId + ":local_id");
+    Json::Value printerJson;
+    printerJson["bundleName"] = 123;
+    systemData->ConvertInnerJsonToPrinterInfo(printerJson, info);
+
+    EXPECT_TRUE(info.HasBundleName());
+    EXPECT_EQ(info.GetBundleName(), extId);
+}
+
+HWTEST_F(PrintSystemDataTest, ConvertInnerJsonToPrinterInfo_BundleName_VendorAndRawPrefixFilled, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+
+    PrinterInfo vendorInfo;
+    vendorInfo.SetPrinterId("fwk.driver.bsuni:local_id");
+    Json::Value vendorJson;
+    systemData->ConvertInnerJsonToPrinterInfo(vendorJson, vendorInfo);
+    EXPECT_TRUE(vendorInfo.HasBundleName());
+    EXPECT_EQ(vendorInfo.GetBundleName(), "fwk.driver.bsuni");
+
+    PrinterInfo rawInfo;
+    rawInfo.SetPrinterId("driver.raw.com.example.printext:local_id");
+    Json::Value rawJson;
+    systemData->ConvertInnerJsonToPrinterInfo(rawJson, rawInfo);
+    EXPECT_TRUE(rawInfo.HasBundleName());
+    EXPECT_EQ(rawInfo.GetBundleName(), "driver.raw.com.example.printext");
+
+    PrinterInfo plainInfo;
+    plainInfo.SetPrinterId("local_id_without_delimiter");
+    Json::Value plainJson;
+    systemData->ConvertInnerJsonToPrinterInfo(plainJson, plainInfo);
+    // No delimiter in printerId: the prefix parse yields an empty string, but the write is unconditional.
+    EXPECT_TRUE(plainInfo.HasBundleName());
+    EXPECT_TRUE(plainInfo.GetBundleName().empty());
 }
 
 HWTEST_F(PrintSystemDataTest, PrinterCapability_JsonReadWrite_BasicFields, TestSize.Level1)
@@ -2242,6 +2326,162 @@ HWTEST_F(PrintSystemDataTest, PrintSystemData_EnterpriseState_CachedAndUsed, Tes
 
     systemData->SetEnterpriseState(false, false);
     EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("ent-001", out));
+}
+
+// UT-001（print-code-review F-001 整改）：capability JSON 出口净化。
+// custom 纸张显示名源自 libcups 80 字节截断字段（sizeChoice->text），可能带悬空 UTF-8 尾；
+// ConvertPrinterCapabilityToJson 出口须净化为合法 UTF-8（持久化 printer 文件可被严格解析）。
+HWTEST_F(PrintSystemDataTest, ConvertPrinterCapability_CustomUtf8PageName_Sanitized, TestSize.Level1)
+{
+    auto systemData = std::make_shared<OHOS::Print::PrintSystemData>();
+    ASSERT_NE(systemData, nullptr);
+    std::string tib;
+    for (int i = 0; i < 26; i++) {
+        tib += "\xE0\xBD\x82";   // U+0F42，3 字节
+    }
+    const std::string dangling = tib + "\xE0\xBD";   // 27 字藏语被截到 80 字节：尾悬空前缀
+    ASSERT_EQ(dangling.size(), 80u);
+    ASSERT_FALSE(Utf8IsValid(dangling));
+
+    PrinterCapability printerCapability;
+    std::vector<PrintPageSize> pageSizeList;
+    pageSizeList.emplace_back(PrintPageSize(dangling, "custom_utf8", 1000, 1000));
+    printerCapability.SetSupportedPageSize(pageSizeList);
+
+    Json::Value capsJson;
+    systemData->ConvertPrinterCapabilityToJson(printerCapability, capsJson);
+    ASSERT_TRUE(capsJson["pageSize"].isArray());
+    ASSERT_GT(capsJson["pageSize"].size(), 0u);
+    EXPECT_EQ(capsJson["pageSize"][0u]["id"].asString(), tib);      // 悬空尾在 id 字段（PAGE_SIZE_ID 即 string），出口净化保留合法前缀
+    EXPECT_TRUE(Utf8IsValid(PrintJsonUtil::WriteStringUTF8(capsJson)));
+}
+
+HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_SkipBranches, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    // 无 capability / 驱动不存在 / PPD 内容非法：全部跳过不崩溃
+    const char *ids[] = {"pid_nocap", "pid_badppd", "pid_badcontent", "pid_bj"};
+    for (auto id : ids) {
+        PrinterInfo info;
+        info.SetPrinterId(id);
+        PpdInfo drv;
+        drv.SetPpdName(id == std::string("pid_nocap") ? "" :
+            (id == std::string("pid_bj") ? "any.ppd" : "bad.ppd"));
+        info.SetSelectedDriver(drv);
+        if (id != std::string("pid_nocap")) {
+            PrinterCapability caps;
+            caps.SetOption(id == std::string("pid_bj") ? "{invalid" : "{\"make\":\"B\"}");
+            info.SetCapability(caps);
+        }
+        systemData->InsertAddedPrinter(id, info);
+    }
+    // 创建一个非法内容的 PPD 文件
+    std::string modelDir = DelayedSingleton<PrintCupsClient>::GetInstance()->GetCurCupsModelDir();
+    std::error_code ec;
+    std::filesystem::create_directories(modelDir, ec);
+    { std::ofstream f2(modelDir + "bad.ppd"); f2 << "not a ppd"; }
+    systemData->MigratePpdAvailableLanguages();
+    // 全部跳过分支：capability 未被改写、字段未被补齐
+    for (auto id : ids) {
+        PrinterInfo out;
+        ASSERT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId(id, out));
+        if (out.HasCapability()) {
+            PrinterCapability capsOut;
+            out.GetCapability(capsOut);
+            EXPECT_EQ(capsOut.GetOption().find("ppdAvailableLanguages"), std::string::npos);
+            if (id == std::string("pid_bj")) {
+                EXPECT_EQ(capsOut.GetOption(), "{invalid");
+            }
+        } else {
+            EXPECT_EQ(id, std::string("pid_nocap"));
+        }
+    }
+    std::filesystem::remove(modelDir + "bad.ppd", ec);
+}
+
+HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_InvalidJsonOption, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    PrinterInfo infoBadJson;
+    infoBadJson.SetPrinterId("pid_badjson");
+    PpdInfo drvJson;
+    drvJson.SetPpdName("any.ppd");
+    infoBadJson.SetSelectedDriver(drvJson);
+    PrinterCapability capsBadJson;
+    capsBadJson.SetOption("{invalid json");
+    infoBadJson.SetCapability(capsBadJson);
+    systemData->InsertAddedPrinter("pid_badjson", infoBadJson);
+    systemData->MigratePpdAvailableLanguages();
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_badjson", infoBadJson));
+    PrinterCapability upJson;
+    infoBadJson.GetCapability(upJson);
+    EXPECT_EQ(upJson.GetOption(), "{invalid json");   // 未被改写
+}
+
+static bool ModelDirWritable(const std::string &dir)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream probe(dir + "probe.tmp");
+    if (!probe.is_open()) {
+        return false;
+    }
+    probe.close();
+    std::filesystem::remove(dir + "probe.tmp", ec);
+    return true;
+}
+
+HWTEST_F(PrintSystemDataTest, MigratePpdAvailableLanguages_ModelDirSupplement, TestSize.Level1)
+{
+    auto systemData = std::make_shared<PrintSystemData>();
+    std::string modelDir = DelayedSingleton<PrintCupsClient>::GetInstance()->GetCurCupsModelDir();
+    if (!ModelDirWritable(modelDir)) {
+        GTEST_SKIP() << "model dir not writable";
+    }
+    std::error_code ec;
+    std::string ppdPath = modelDir + "migrate_lang.ppd";
+    {
+        std::ofstream file(ppdPath, std::ios::trunc);
+        file << "*PPD-Adobe: \"4.3\"\n*cupsLanguages: \"en zh_CN\"\n";
+    }
+    auto add = [&systemData](const std::string &id, const std::string &ppdName) {
+        PrinterInfo info;
+        info.SetPrinterId(id);
+        PpdInfo drv;
+        drv.SetPpdName(ppdName);
+        info.SetSelectedDriver(drv);
+        PrinterCapability caps;
+        caps.SetOption("{\"make\":\"T\"}");
+        info.SetCapability(caps);
+        systemData->InsertAddedPrinter(id, info);
+    };
+    // 场景1：厂商驱动（model 目录 PPD）+ capability 无字段 → 补齐
+    add("pid_mig", "migrate_lang.ppd");
+    // 场景2：auto 驱动（无驱）不在迁移范围 → 字段保持缺失
+    add("pid_auto", PPD_NAME_AUTO);
+    systemData->MigratePpdAvailableLanguages();
+    PrinterInfo updated;
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_mig", updated));
+    PrinterCapability upCaps;
+    updated.GetCapability(upCaps);
+    Json::Value upOpt;
+    ASSERT_TRUE(PrintJsonUtil::Parse(upCaps.GetOption(), upOpt));
+    const Json::Value &langs = upOpt["ppdAvailableLanguages"];
+    EXPECT_EQ(langs.size(), 2u);
+    EXPECT_EQ(langs[0].asString(), "en");
+    EXPECT_EQ(langs[1].asString(), "zh_CN");
+    std::string savedOpt = upCaps.GetOption();
+    PrinterInfo updatedAuto;
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_auto", updatedAuto));
+    PrinterCapability upCapsAuto;
+    updatedAuto.GetCapability(upCapsAuto);
+    EXPECT_EQ(upCapsAuto.GetOption(), "{\"make\":\"T\"}");
+    // 幂等：再次迁移字段不变
+    systemData->MigratePpdAvailableLanguages();
+    EXPECT_TRUE(systemData->QueryAddedPrinterInfoByPrinterId("pid_mig", updated));
+    updated.GetCapability(upCaps);
+    EXPECT_EQ(upCaps.GetOption(), savedOpt);
+    std::filesystem::remove(ppdPath, ec);
 }
 
 }  // namespace Print

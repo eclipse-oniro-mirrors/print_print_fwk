@@ -149,34 +149,6 @@ void TestApplyPrinterPreferencesToJob(const uint8_t *data, size_t size, FuzzedDa
     PrintServiceAbility::GetInstance()->ApplyPrinterPreferencesToJob(printerInfo, infoJson, printJob);
 }
 
-void TestValidateCustomPageSize(const uint8_t *data, size_t size, FuzzedDataProvider *dataProvider)
-{
-    PrinterInfo printerInfo;
-    PrinterCapability cap;
-    bool hasCapability = dataProvider->ConsumeBool();
-    if (hasCapability) {
-        bool hasRange = dataProvider->ConsumeBool();
-        Json::Value optionJson;
-        if (hasRange) {
-            Json::Value rangeJson;
-            rangeJson["minWidth"] = dataProvider->ConsumeIntegralInRange<uint32_t>(0, MAX_SET_NUMBER);
-            rangeJson["maxWidth"] = dataProvider->ConsumeIntegralInRange<uint32_t>(0, MAX_SET_NUMBER);
-            rangeJson["minHeight"] = dataProvider->ConsumeIntegralInRange<uint32_t>(0, MAX_SET_NUMBER);
-            rangeJson["maxHeight"] = dataProvider->ConsumeIntegralInRange<uint32_t>(0, MAX_SET_NUMBER);
-            optionJson["customPageSizeRange"] = rangeJson;
-        } else {
-            optionJson["key"] = dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH);
-        }
-        cap.SetOption(PrintJsonUtil::WriteString(optionJson));
-        printerInfo.SetCapability(cap);
-    }
-    PrintPageSize pageSize;
-    pageSize.SetId(dataProvider->ConsumeRandomLengthString(MAX_STRING_LENGTH));
-    pageSize.SetWidth(dataProvider->ConsumeIntegralInRange<uint32_t>(0, MAX_SET_NUMBER));
-    pageSize.SetHeight(dataProvider->ConsumeIntegralInRange<uint32_t>(0, MAX_SET_NUMBER));
-    PrintServiceAbility::GetInstance()->ValidateCustomPageSize(printerInfo, pageSize);
-}
-
 void TestAllFunction(const uint8_t *data, size_t size, FuzzedDataProvider *dataProvider)
 {
     PRINT_HILOGI("Multithreading is running at function TestAllFunction.");
@@ -191,8 +163,7 @@ void TestAllFunction(const uint8_t *data, size_t size, FuzzedDataProvider *dataP
         &TestDelayStartDiscovery,
         &TestAdapterGetFileCallBack,
         &TestFillJobOptionWithPrinterInfo,
-        &TestApplyPrinterPreferencesToJob,
-        &TestValidateCustomPageSize
+        &TestApplyPrinterPreferencesToJob
     };
 
     TestHandler handler = dataProvider->PickValueInArray(tasks);

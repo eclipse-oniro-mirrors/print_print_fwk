@@ -22,8 +22,9 @@ ohos_unittest("print_service_test") {
   module_out_path = module_output_path
   include_dirs = [
     "mock",
-    "../fwk_inner_napi_test/mock",
+    "../../common_test/unittest/fwk_inner_napi_test/mock",
     "${print_path}/frameworks/innerkitsimpl/print_impl/include",
+    "${print_path}/frameworks/ohprint/include",
     "${print_path}/frameworks/models/print_models/include",
     "${print_path}/features/print_failure_ai_notifier/include",
     "${print_path}/services/print_service_phone/include",
@@ -113,6 +114,7 @@ ohos_unittest("print_service_test") {
     "jsoncpp:jsoncpp",
     "napi:ace_napi",
     "node:node_header_notice",
+    "os_account:os_account_innerkits",
     "libuv:uv",
     "resource_management:global_resmgr",
     "safwk:system_ability_fwk",
@@ -121,6 +123,7 @@ ohos_unittest("print_service_test") {
     "udmf:utd_client",
     "udmf:libudmf",
     "usb_manager:usbsrv_client",
+    "openssl:libcrypto_shared",
   ]
 
   if (cups_enable) {
@@ -146,11 +149,10 @@ ohos_unittest("print_service_test") {
   }
 
   if (print_fwk_feature_print_failure_ai_notifier) {
-    external_deps += [ "os_account:os_account_innerkits" ]
     sources += [
       "${_test_path}/unittest/service_test/print_failure_ai_notifier_test.cpp",
       "${_test_path}/unittest/service_test/print_notification_builder_test.cpp",
-      "${print_path}/test/unittest/service_test/print_failure_ai_notifier_impl_test.cpp",
+      "${print_path}/test/phone_test/unittest/service_test/print_failure_ai_notifier_impl_test.cpp",
       "${print_path}/features/print_failure_ai_notifier/src/print_failure_ai_notifier_impl.cpp",
       "${print_path}/features/print_failure_ai_notifier/src/print_notification_builder.cpp",
     ]
@@ -159,92 +161,10 @@ ohos_unittest("print_service_test") {
 
 }
 
-ohos_unittest("scan_service_test") {
-  module_out_path = module_output_path
-  include_dirs = [
-    "mock",
-    "../fwk_inner_napi_test/mock",
-    "${print_path}/frameworks/innerkitsimpl/scan_impl/include",
-    "${print_path}/services/scan_service/include",
-    "${print_utils_path}/include",
-  ]
-
-  sources = [
-    "${_test_path}/unittest/service_test/scan_callback_proxy_test.cpp",
-    "${_test_path}/unittest/service_test/scan_mdns_service_test.cpp",
-    "${_test_path}/unittest/service_test/scan_service_ability_test.cpp",
-    "${_test_path}/unittest/service_test/scan_service_stub_test.cpp",
-  ]
-
-  deps = [
-    "${print_path}/etc/init:scanservice.rc",
-    "${print_path}/frameworks/innerkitsimpl/scan_impl:scan_client",
-    "${print_path}/profile:scan_sa_profiles",
-    "${print_path}/services/scan_service:scan_service_test",
-  ]
-
-  external_deps = [
-    "ability_base:base",
-    "ability_base:want",
-    "ability_base:zuri",
-    "ability_runtime:ability_manager",
-    "ability_runtime:abilitykit_native",
-    "access_token:libaccesstoken_sdk",
-    "bundle_framework:appexecfwk_base",
-    "bundle_framework:appexecfwk_core",
-    "c_utils:utils",
-    "drivers_interface_usb:libusb_proxy_1.0",
-    "googletest:gmock_main",
-    "hilog:libhilog",
-    "ipc:ipc_core",
-    "jsoncpp:jsoncpp",
-    "napi:ace_napi",
-    "node:node_header_notice",
-    "libuv:uv",
-    "safwk:system_ability_fwk",
-    "samgr:samgr_proxy",
-    "selinux_adapter:librestorecon",
-    "usb_manager:usbsrv_client",
-  ]
-}
-
-ohos_unittest("scan_task_test") {
-  module_out_path = module_output_path
-  include_dirs = [
-    "${print_path}/frameworks/models/scan_models/include",
-    "${print_path}/services/scan_service/include",
-    "${print_utils_path}/include",
-  ]
-
-  sources = [
-    "${_test_path}/unittest/service_test/scan_task_test.cpp",
-    "${_test_path}/unittest/service_test/image_exporter_test.cpp",
-  ]
-
-  deps = [
-    "${print_path}/services/scan_service:scan_service_test",
-  ]
-
-  external_deps = [
-    "image_framework:image_ndk",
-    "image_framework:image_native",
-    "googletest:gtest_main",
-    "googletest:gmock_main",
-    "hilog:libhilog",
-  ]
-
-  cflags = [
-    "-Dprivate=public",
-    "-Dprotected=public",
-  ]
-}
-
 group("unittest") {
   testonly = true
 
   deps = []
 
   deps += [ ":print_service_test" ]
-  deps += [ ":scan_service_test" ]
-  deps += [ ":scan_task_test" ]
 }

@@ -17,12 +17,14 @@ import("//build/ohos.gni")
 # 根据设备隔离标志确定测试路径
 if (print_fwk_feature_device_isolation) {
   _test_base_paths = [
+    "//base/print/print_fwk/test/common_test/unittest:unittest",
     "//base/print/print_fwk/test/phone_test/unittest:unittest",
     "//base/print/print_fwk/test/phone_test/fuzztest:fuzztest",
   ]
 } else {
   _test_base_paths = [
-    "//base/print/print_fwk/test/unittest:unittest",
+    "//base/print/print_fwk/test/common_test/unittest:unittest",
+    "//base/print/print_fwk/test/pc_test/unittest:unittest",
     "//base/print/print_fwk/test/fuzztest:fuzztest",
   ]
 }

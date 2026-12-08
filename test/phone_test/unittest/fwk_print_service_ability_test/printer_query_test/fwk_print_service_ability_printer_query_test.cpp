@@ -15,7 +15,7 @@
 
 #include "print_service_ability_test_common.h"
 #ifdef REMOTE_SERVICE_ENABLE
-#include "remote/remote_constants.h"
+#include "remote_constants.h"
 #endif
 
 namespace OHOS {
@@ -371,41 +371,6 @@ HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_0150_NeedRename, TestS
     std::string printerId = "";
     PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, printer);
     EXPECT_EQ(service->QueryAddedPrinter(printerList), E_PRINT_NONE);
-}
-
-HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_QueryRawAddedPrinter_EmptyList, TestSize.Level1)
-{
-    auto service = PrintServiceAbilityTest::CreateService();
-    std::shared_ptr<PrintServiceHelper> helper = std::make_shared<PrintServiceHelper>();
-    service->helper_ = helper;
-    std::vector<std::string> printerList;
-    EXPECT_EQ(service->QueryRawAddedPrinter(printerList), E_PRINT_NONE);
-}
-
-HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_QueryRawAddedPrinter_Success, TestSize.Level1)
-{
-    auto service = PrintServiceAbilityTest::CreateService();
-    std::shared_ptr<PrintServiceHelper> helper = std::make_shared<PrintServiceHelper>();
-    service->helper_ = helper;
-    std::vector<std::string> printerlist;
-    auto printer = std::make_shared<PrinterInfo>();
-    printer->SetPrinterName("testPrinterName");
-    std::string printerId = "testPrinterId";
-    PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, printer);
-    EXPECT_EQ(service->QueryRawAddedPrinter(printerlist), E_PRINT_NONE);
-}
-
-HWTEST_F(PrintServiceAbilityTest, PrintServiceAbilityTest_QueryRawAddedPrinter_EmptyId, TestSize.Level1)
-{
-    auto service = PrintServiceAbilityTest::CreateService();
-    std::shared_ptr<PrintServiceHelper> helper = std::make_shared<PrintServiceHelper>();
-    service->helper_ = helper;
-    std::vector<std::string> printerList;
-    auto printer = std::make_shared<PrinterInfo>();
-    printer->SetPrinterName("testPrinterName");
-    std::string printerId = "";
-    PrintDataRepository::GetInstance().InsertAddedPrinter(printerId, printer);
-    EXPECT_EQ(service->QueryRawAddedPrinter(printerList), E_PRINT_NONE);
 }
 
 HWTEST_F(PrintServiceAbilityTest, QueryInfoByIpTest, TestSize.Level1)

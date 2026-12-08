@@ -24,6 +24,7 @@
 #include "print_util.h"
 #include "print_constant.h"
 #include "print_utils.h"
+#include "utf8_sanitize.h"
 #ifdef CUPS_ENABLE
 #include "print_cups_client.h"
 #include "print_cups_ppd.h"
@@ -62,7 +63,9 @@ bool PrintSystemData::ConvertJsonToPrinterInfo(Json::Value &object)
     std::string uri;
     if (!PrintJsonUtil::FindJsonStringMember(object, "uri", uri)) {return false;}
     std::string selectedProtocol = DelayedSingleton<PrintCupsClient>::GetInstance()->getScheme(uri);
-    if (selectedProtocol.empty()) {return false;}
+    if (selectedProtocol.empty()) {
+        selectedProtocol = "auto";
+    }
     std::string maker;
     if (!PrintJsonUtil::FindJsonStringMember(object, "maker", maker)) {return false;}
     PpdInfo selectedDriver;
@@ -134,6 +137,11 @@ void PrintSystemData::ConvertInnerJsonToPrinterInfo(Json::Value &object, Printer
         std::string host = PrintUtils::ExtractHostFromUri(info.GetUri());
         info.SetOriginId(VENDOR_MANAGER_PREFIX + VENDOR_BSUNI_DRIVER + GLOBAL_ID_DELIMITER + host);
     }
+    if (PrintJsonUtil::IsMember(object, "bundleName") && object["bundleName"].isString()) {
+        info.SetBundleName(object["bundleName"].asString());
+    } else {
+        info.SetBundleName(PrintUtils::GetExtensionId(info.GetPrinterId()));
+    }
     if (PrintJsonUtil::IsMember(object, "option") && object["option"].isString()) {
         info.SetOption(object["option"].asString());
     }
@@ -141,7 +149,6 @@ void PrintSystemData::ConvertInnerJsonToPrinterInfo(Json::Value &object, Printer
         info.SetDeviceId(object["deviceId"].asString());
     }
 }
-
 
 bool PrintSystemData::Init()
 {
@@ -182,6 +189,7 @@ bool PrintSystemData::Init()
         DeleteFile(preferencesFilePath);
         DeleteFile(printerListFilePath);
     }
+    MigratePpdAvailableLanguages();
     return true;
 }
 
@@ -389,6 +397,9 @@ void PrintSystemData::ParseInfoToPrinterJson(std::shared_ptr<PrinterInfo> info, 
     } else {
         PRINT_HILOGD("no originId");
     }
+    if (info->HasBundleName()) {
+        printerJson["bundleName"] = info->GetBundleName();
+    }
     if (info->HasOption()) {
         printerJson["option"] = info->GetOption();
     }
@@ -559,46 +570,9 @@ void PrintSystemData::GetAddedPrinterListFromSystemData(std::vector<std::string>
         if (info == nullptr) {
             continue;
         }
-        std::string option = info->GetOption();
-        if (!option.empty()) {
-            Json::Value optionJson;
-            if (PrintJsonUtil::Parse(option, optionJson)) {
-                if (optionJson.isMember("driver") && optionJson["driver"].isString() &&
-                    optionJson["driver"].asString() == "RAW") {
-                    continue;
-                }
-            }
-        }
         PRINT_HILOGD("GetAddedPrinterListFromSystemData info->name: %{public}s",
             PrintUtils::AnonymizePrinterName(info->GetPrinterName()).c_str());
         printerNameList.push_back(info->GetPrinterName());
-    }
-}
-
-void PrintSystemData::GetRawAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList)
-{
-    std::vector<std::string> addedPrinterList = QueryAddedPrinterIdList();
-    for (auto printerId : addedPrinterList) {
-        auto info = GetAddedPrinterMap().Find(printerId);
-        if (info == nullptr) {
-            continue;
-        }
-
-        std::string option = info->GetOption();
-        if (option.empty()) {
-            PRINT_HILOGD("option is empty.");
-            continue;
-        }
-        Json::Value optionJson;
-        if (PrintJsonUtil::Parse(option, optionJson)) {
-            if (optionJson.isMember("driver") && optionJson["driver"].isString() &&
-                optionJson["driver"].asString() == "RAW") {
-                PRINT_HILOGD(
-                    "GetRawAddedPrinterListFromSystemData info->name: %{public}s",
-                    PrintUtils::AnonymizePrinterName(info->GetPrinterName()).c_str());
-                printerNameList.push_back(info->GetPrinterName());
-            }
-        }
     }
 }
 
@@ -650,9 +624,15 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
         std::istringstream iss(options);
         if (!PrintJsonUtil::ParseFromStream(iss, capsJson["options"])) {
             PRINT_HILOGE("json accept capability options fail");
+            Utf8Sanitize(capsJson, "capability-json");   // review: partial tree still exits
             return;
         }
     }
+    // D5 (review F-001): the capability JSON also carries PPD-derived strings that
+    // bypass the print_cups_ppd.cpp exits -- notably custom page-size display names built
+    // from sizeChoice->text (libcups 80-byte-truncated field). Sanitize this exit too so
+    // the persisted printer/capability JSON is always valid UTF-8.
+    Utf8Sanitize(capsJson, "capability-json");
 }
 
 void PrintSystemData::ConvertPrintResolutionToJson(PrinterCapability &printerCapability, Json::Value &capsJson)
@@ -1399,6 +1379,47 @@ std::string PrintSystemData::ParseDefaultPageSizeId(const PrinterCapability &cap
         }
     }
     return supportedPageSize[0].GetId();
+}
+
+void PrintSystemData::MigratePpdAvailableLanguages()
+{
+    for (const auto &printerId : QueryAddedPrinterIdList()) {
+        PrinterInfo printerInfo;
+        if (!QueryAddedPrinterInfoByPrinterId(printerId, printerInfo) || !printerInfo.HasCapability()) {
+            continue;
+        }
+        PrinterCapability printerCaps;
+        printerInfo.GetCapability(printerCaps);
+        Json::Value optionJson;
+        if (!PrintJsonUtil::Parse(printerCaps.GetOption(), optionJson) ||
+            optionJson.isMember("ppdAvailableLanguages")) {
+            continue;  // field present or unparsable option: idempotent skip
+        }
+        PpdInfo ppdInfo;
+        printerInfo.GetSelectedDriver(ppdInfo);
+        std::string ppdName = ppdInfo.GetPpdName();
+        if (ppdName.empty() || ppdName == PPD_NAME_AUTO) {
+            continue;  // driverless/auto out of scope: no vendor PPD migration (yet)
+        }
+        auto cupsClient = DelayedSingleton<PrintCupsClient>::GetInstance();
+        if (cupsClient == nullptr) {
+            PRINT_HILOGE("cups client unavailable, stop migration");
+            return;
+        }
+        std::string resolvedPath;
+        if (!PrintUtils::ResolveAndValidatePath(cupsClient->GetCurCupsModelDir() + ppdName, resolvedPath)) {
+            continue;  // no such model PPD: absence stays the trigger, retried next boot
+        }
+        Json::Value langs;
+        if (!QueryPpdAvailableLanguagesFromFile(resolvedPath, langs)) {
+            continue;
+        }
+        optionJson["ppdAvailableLanguages"] = langs;
+        printerCaps.SetOption(PrintJsonUtil::WriteString(optionJson));
+        printerInfo.SetCapability(printerCaps);
+        InsertAddedPrinter(printerId, printerInfo);
+        SavePrinterFile(printerId);
+    }
 }
 
 bool PrintSystemData::CheckPrinterVersionFile()

@@ -28,6 +28,9 @@
 #include "sane_info.h"
 #include "scan_constant.h"
 #include "scan_log.h"
+#ifdef SCAN_API_METRICS_ENABLE
+#include "histogram_plugin_macros.h"
+#endif
 
 namespace OHOS::Scan {
 class ScanUtil {
@@ -37,6 +40,7 @@ public:
     static bool ExtractIpAddresses(const std::string& str, std::string& ip);
     static std::string ReplaceIpAddress(const std::string& deviceId, const std::string& newIp);
     static void CloseFdListWithTag(std::vector<int32_t> &fdList, size_t startIndex = 0);
+    static void ScanHistogramBoolean(const std::string& apiName, bool counted);
 };
 inline bool ScanUtil::ConvertToInt(const std::string& str, int32_t& value)
 {
@@ -68,6 +72,12 @@ inline void ScanUtil::CloseFdListWithTag(std::vector<int32_t> &fdList, size_t st
         }
         fdsan_close_with_tag(fdList[i], SCAN_LOG_DOMAIN);
     }
+}
+inline void ScanUtil::ScanHistogramBoolean(const std::string& apiName, bool counted)
+{
+#ifdef SCAN_API_METRICS_ENABLE
+    HISTOGRAM_BOOLEAN(apiName.c_str(), counted);
+#endif
 }
 } // namespace OHOS::Scan
 

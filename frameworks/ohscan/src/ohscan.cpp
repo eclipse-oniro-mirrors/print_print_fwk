@@ -34,6 +34,7 @@ using namespace OHOS::Scan;
 int32_t OH_Scan_Init()
 {
     SCAN_HILOGI("Enter OH_Scan_Init");
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_Init", SCAN_API_COUNTED);
     auto client = ScanManagerClient::GetInstance();
     if (client == nullptr) {
         SCAN_HILOGE("client is a nullptr");
@@ -51,6 +52,7 @@ int32_t OH_Scan_Init()
 
 int32_t OH_Scan_StartScannerDiscovery(Scan_ScannerDiscoveryCallback callback)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_StartScannerDiscovery", SCAN_API_COUNTED);
     if (callback == nullptr) {
         SCAN_HILOGE("callback is a nullptr");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -83,6 +85,7 @@ int32_t OH_Scan_StartScannerDiscovery(Scan_ScannerDiscoveryCallback callback)
 
 int32_t OH_Scan_OpenScanner(const char *scannerId)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_OpenScanner", SCAN_API_COUNTED);
     if (scannerId == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -104,6 +107,7 @@ int32_t OH_Scan_OpenScanner(const char *scannerId)
 
 int32_t OH_Scan_CloseScanner(const char *scannerId)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_CloseScanner", SCAN_API_COUNTED);
     if (scannerId == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -126,6 +130,7 @@ int32_t OH_Scan_CloseScanner(const char *scannerId)
 
 Scan_ScannerOptions *OH_Scan_GetScannerParameter(const char *scannerId, int32_t *errorCode)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_GetScannerParameter", SCAN_API_COUNTED);
     if (scannerId == nullptr || errorCode == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return nullptr;
@@ -171,6 +176,7 @@ Scan_ScannerOptions *OH_Scan_GetScannerParameter(const char *scannerId, int32_t 
 
 int32_t OH_Scan_SetScannerParameter(const char *scannerId, const int32_t option, const char *value)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_SetScannerParameter", SCAN_API_COUNTED);
     if (scannerId == nullptr || value == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -203,6 +209,7 @@ int32_t OH_Scan_SetScannerParameter(const char *scannerId, const int32_t option,
 
 int32_t OH_Scan_StartScan(const char *scannerId, bool batchMode)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_StartScan", SCAN_API_COUNTED);
     if (scannerId == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -224,6 +231,7 @@ int32_t OH_Scan_StartScan(const char *scannerId, bool batchMode)
 
 int32_t OH_Scan_CancelScan(const char *scannerId)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_CancelScan", SCAN_API_COUNTED);
     if (scannerId == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -245,6 +253,7 @@ int32_t OH_Scan_CancelScan(const char *scannerId)
 
 int32_t OH_Scan_GetPictureScanProgress(const char *scannerId, Scan_PictureScanProgress *prog)
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_GetPictureScanProgress", SCAN_API_COUNTED);
     if (prog == nullptr || scannerId == nullptr) {
         SCAN_HILOGE("Invalid parameter.");
         return SCAN_ERROR_INVALID_PARAMETER;
@@ -270,6 +279,7 @@ int32_t OH_Scan_GetPictureScanProgress(const char *scannerId, Scan_PictureScanPr
 
 int32_t OH_Scan_Exit()
 {
+    ScanUtil::ScanHistogramBoolean("BaseServicesKit.APICall.OH_Scan_Exit", SCAN_API_COUNTED);
     auto &context = ScanContext::GetInstance();
     auto client = ScanManagerClient::GetInstance();
     if (client == nullptr) {

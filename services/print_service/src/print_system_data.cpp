@@ -24,6 +24,7 @@
 #include "print_util.h"
 #include "print_constant.h"
 #include "print_utils.h"
+#include "utf8_sanitize.h"
 #ifdef CUPS_ENABLE
 #include "print_cups_client.h"
 #include "print_cups_ppd.h"
@@ -181,6 +182,11 @@ void PrintSystemData::ConvertInnerJsonToPrinterInfo(Json::Value &object, Printer
         GLOBAL_ID_DELIMITER)) {
         std::string host = PrintUtils::ExtractHostFromUri(info.GetUri());
         info.SetOriginId(VENDOR_MANAGER_PREFIX + VENDOR_BSUNI_DRIVER + GLOBAL_ID_DELIMITER + host);
+    }
+    if (PrintJsonUtil::IsMember(object, "bundleName") && object["bundleName"].isString()) {
+        info.SetBundleName(object["bundleName"].asString());
+    } else {
+        info.SetBundleName(PrintUtils::GetExtensionId(info.GetPrinterId()));
     }
     if (PrintJsonUtil::IsMember(object, "option") && object["option"].isString()) {
         info.SetOption(object["option"].asString());
@@ -501,6 +507,9 @@ void PrintSystemData::ParseInfoToPrinterJson(std::shared_ptr<PrinterInfo> info, 
         printerJson["originId"] = info->GetOriginId();
     } else {
         PRINT_HILOGD("no originId");
+    }
+    if (info->HasBundleName()) {
+        printerJson["bundleName"] = info->GetBundleName();
     }
     if (info->HasOption()) {
         printerJson["option"] = info->GetOption();
@@ -839,46 +848,9 @@ void PrintSystemData::GetAddedPrinterListFromSystemData(std::vector<std::string>
         if (info == nullptr) {
             continue;
         }
-        std::string option = info->GetOption();
-        if (!option.empty()) {
-            Json::Value optionJson;
-            if (PrintJsonUtil::Parse(option, optionJson)) {
-                if (optionJson.isMember("driver") && optionJson["driver"].isString() &&
-                    optionJson["driver"].asString() == "RAW") {
-                    continue;
-                }
-            }
-        }
         PRINT_HILOGD("GetAddedPrinterListFromSystemData info->name: %{public}s",
             PrintUtils::AnonymizePrinterName(info->GetPrinterName()).c_str());
         printerNameList.push_back(info->GetPrinterName());
-    }
-}
-
-void PrintSystemData::GetRawAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList)
-{
-    std::vector<std::string> addedPrinterList = QueryAddedPrinterIdList();
-    for (auto printerId : addedPrinterList) {
-        auto info = GetAddedPrinterMap().Find(printerId);
-        if (info == nullptr) {
-            continue;
-        }
-
-        std::string option = info->GetOption();
-        if (option.empty()) {
-            PRINT_HILOGD("option is empty.");
-            continue;
-        }
-        Json::Value optionJson;
-        if (PrintJsonUtil::Parse(option, optionJson)) {
-            if (optionJson.isMember("driver") && optionJson["driver"].isString() &&
-                optionJson["driver"].asString() == "RAW") {
-                PRINT_HILOGD(
-                    "GetRawAddedPrinterListFromSystemData info->name: %{public}s",
-                    PrintUtils::AnonymizePrinterName(info->GetPrinterName()).c_str());
-                printerNameList.push_back(info->GetPrinterName());
-            }
-        }
     }
 }
 
@@ -932,9 +904,15 @@ void PrintSystemData::ConvertPrinterCapabilityToJson(PrinterCapability &printerC
         std::istringstream iss(options);
         if (!PrintJsonUtil::ParseFromStream(iss, capsJson["options"])) {
             PRINT_HILOGE("json accept capability options fail");
+            Utf8Sanitize(capsJson, "capability-json");   // review: partial tree still exits
             return;
         }
     }
+    // D5 (review F-001): the capability JSON also carries PPD-derived strings that
+    // bypass the print_cups_ppd.cpp exits -- notably custom page-size display names built
+    // from sizeChoice->text (libcups 80-byte-truncated field). Sanitize this exit too so
+    // the persisted printer/capability JSON is always valid UTF-8.
+    Utf8Sanitize(capsJson, "capability-json");
 }
 
 void PrintSystemData::ConvertVendorAbilityToJson(PrinterCapability &printerCapability, Json::Value &capsJson)

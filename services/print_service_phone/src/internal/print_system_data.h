@@ -51,7 +51,6 @@ public:
         PrinterInfo &printer, std::string printerId, PrinterCapability &printerCapability);
     void DeleteAddedPrinter(const std::string &printerId, const std::string &printerName);
     void GetAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList);
-    void GetRawAddedPrinterListFromSystemData(std::vector<std::string> &printerNameList);
     void UpdatePrinterStatus(const std::string &printerId, PrinterStatus printerStatus);
     bool UpdatePrinterAlias(const std::string &printerId, const std::string &printerAlias);
     bool UpdatePrinterDeviceId(const std::string &printerId, const std::string &deviceId);
@@ -101,6 +100,7 @@ public:
 
 private:
     bool ParsePrinterListJsonV1(Json::Value& jsonObject);
+    void MigratePpdAvailableLanguages();
     bool GetJsonObjectFromFile(Json::Value &jsonObject, const std::string &fileName);
     void ConvertPrinterCapabilityToJson(PrinterCapability &printerCapability, Json::Value &capsJson);
     void ConvertPrintMarginToJson(PrinterCapability &printerCapability, Json::Value &capsJson);

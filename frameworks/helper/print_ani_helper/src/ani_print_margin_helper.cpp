@@ -18,6 +18,7 @@
 #include "print_object_ani_util.h"
 #include "ani_print_margin_helper.h"
 #include "print_log.h"
+#include "print_constant.h"
 
 namespace {
 const char* TOP_STR = "top";
@@ -56,6 +57,7 @@ ani_object AniPrintMarginHelper::CreatePrintMargin(ani_env *env, const PrintMarg
     static const char *className = "@ohos.print.print.PrintMarginImp";
 
     ani_object obj = CreateObject(env, nullptr, className);
+    PRINT_CHECK_NULL_AND_RETURN_WITH_FUNC(obj, nullptr);
     if (margin.HasTop()) {
         SetIntProperty(env, obj, TOP_STR, static_cast<int32_t>(margin.GetTop()));
     }
