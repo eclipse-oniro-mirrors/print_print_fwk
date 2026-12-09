@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <vector>
 #include <sstream>
 #include <cctype>
 #include <unistd.h>
@@ -144,13 +145,14 @@ const std::vector<std::string> baseOptionStr = {
 // Immutable query context: PPD handle + target language, created once per query.
 struct PpdLocale {
     ppd_file_t *ppd;
-    std::string language;
+    std::string language;   // caller's tag verbatim: response "language" field + layer keys
+    std::string llCC;       // resolved attribute prefix: _ppdLocalizedAttr lookups only
 };
 
 static const char *GetLocalizedText(const PpdLocale &ctx, const char *keyword,
     const char *spec, bool &hasTranslation)
 {
-    ppd_attr_t *locattr = _ppdLocalizedAttr(ctx.ppd, keyword, spec, ctx.language.c_str());
+    ppd_attr_t *locattr = _ppdLocalizedAttr(ctx.ppd, keyword, spec, ctx.llCC.c_str());
     if (locattr == nullptr || locattr->text[0] == '\0') {
         hasTranslation = false;
         return "";
@@ -423,9 +425,14 @@ void ParseDuplexModeAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printe
     printerCaps.SetPrinterAttrNameAndValue("sides-default", std::to_string(value).c_str());
 }
 
-bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption, _ppd_cache_t *ppdCache,
-    Json::Value &jsonArrayDefaultLanguage, Json::Value &jsonArrayCNLanguage,
-    Json::Value &jsonArrayOld, std::vector<std::string> &supportedMediaTypeList)
+struct MediaTypeParseResult {
+    Json::Value map;      // {"default": {...}, "zh_CN": {...}}，原位构建免组装拷贝
+    Json::Value legacy;   // compatible with Spooler USB
+    std::vector<std::string> supported;
+};
+
+bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption,
+    _ppd_cache_t *ppdCache, MediaTypeParseResult &result)
 {
     if (ppdCache->types == nullptr) {
         PRINT_HILOGE("ppdCache types is nullptr!");
@@ -441,12 +448,11 @@ bool FillMediaTypeEntries(ppd_file_t *ppd, ppd_option_t *typeOption, _ppd_cache_
             PRINT_HILOGE("typeChoice is nullptr!");
             return false;
         }
-        jsonArrayDefaultLanguage[ppdCache->types[i].pwg] = typeChoice->text;
-        jsonArrayCNLanguage[ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
+        result.map["default"][ppdCache->types[i].pwg] = typeChoice->text;
+        result.map["zh_CN"][ppdCache->types[i].pwg] = GetCNFromPpdAttr(ppd, "MediaType",
             typeChoice->choice);
-        // compatible with Spooler USB
-        jsonArrayOld.append(ppdCache->types[i].pwg);
-        supportedMediaTypeList.emplace_back(std::string(ppdCache->types[i].pwg));
+        result.legacy.append(ppdCache->types[i].pwg);
+        result.supported.emplace_back(std::string(ppdCache->types[i].pwg));
     }
     return true;
 }
@@ -490,20 +496,12 @@ void ParseMediaTypeAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerC
         return;
     }
     _ppd_cache_t *ppdCache = ppd->cache;
-    Json::Value jsonArray;
-    Json::Value jsonArrayDefaultLanguage;
-    Json::Value jsonArrayCNLanguage;
-    // compatible with Spooler USB
-    Json::Value jsonArrayOld;
-    std::vector<std::string> supportedMediaTypeList;
-    if (!FillMediaTypeEntries(ppd, typeOption, ppdCache, jsonArrayDefaultLanguage,
-        jsonArrayCNLanguage, jsonArrayOld, supportedMediaTypeList)) {
+    MediaTypeParseResult mediaResult;
+    if (!FillMediaTypeEntries(ppd, typeOption, ppdCache, mediaResult)) {
         return;
     }
-    jsonArray["default"] = jsonArrayDefaultLanguage;
-    jsonArray["zh_CN"] = jsonArrayCNLanguage;
-    printerCaps.SetSupportedMediaType(supportedMediaTypeList);
-    ApplyMediaTypeAttributes(printerCaps, supportedMediaTypeList, jsonArray, jsonArrayOld);
+    printerCaps.SetSupportedMediaType(mediaResult.supported);
+    ApplyMediaTypeAttributes(printerCaps, mediaResult.supported, mediaResult.map, mediaResult.legacy);
     SetMediaTypeDefault(printerCaps, ppdCache, typeOption);
 }
 
@@ -573,11 +571,11 @@ void ParseCustomPageSizeFromPpd(ppd_file_t *ppd, Json::Value &options)
     ppd_size_t maxSize;
 
     if (ppdPageSizeLimits(ppd, &minSize, &maxSize)) {
-        constexpr double POINT_PER_INCH = 72.0;
-        double minW = round(minSize.width * ONE_THOUSAND_INCH / POINT_PER_INCH);
-        double maxW = round(maxSize.width * ONE_THOUSAND_INCH / POINT_PER_INCH);
-        double minH = round(minSize.length * ONE_THOUSAND_INCH / POINT_PER_INCH);
-        double maxH = round(maxSize.length * ONE_THOUSAND_INCH / POINT_PER_INCH);
+        constexpr double pointPerInch = 72.0;
+        double minW = round(minSize.width * ONE_THOUSAND_INCH / pointPerInch);
+        double maxW = round(maxSize.width * ONE_THOUSAND_INCH / pointPerInch);
+        double minH = round(minSize.length * ONE_THOUSAND_INCH / pointPerInch);
+        double maxH = round(maxSize.length * ONE_THOUSAND_INCH / pointPerInch);
         if (!isfinite(minW) || minW < 0 || minW > UINT32_MAX ||
             !isfinite(maxW) || maxW < 0 || maxW > UINT32_MAX ||
             !isfinite(minH) || minH < 0 || minH > UINT32_MAX ||
@@ -742,7 +740,7 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
             segIdx = 0;
             seg[0] = '\0';
             seg[1] = '\0';
-        } else if (isalpha(static_cast<unsigned char>(c))) {
+        } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
             if (segIdx < PPD_LANGUAGE_SEG_BUF_SIZE - 1) {
                 seg[segIdx++] = c;
             } else {
@@ -759,8 +757,18 @@ bool NormalizePpdLanguage(const std::string &input, std::string &language)
     PRINT_HILOGD("NormalizePpdLanguage out ok: %{public}s", language.c_str());
     return true;
 }
+/* Build candidate prefixes for localized-attribute lookup: the normalized
+   language itself, then its base language (ll) when a region part exists,
+   matching CUPS generic declaration lines (Keyword.ll). */
+static void BuildLangCandidates(const std::string &norm, std::vector<std::string> &cands)
+{
+    cands.push_back(norm);
+    if (norm.size() > PPD_LANGUAGE_SEG_LEN && norm[PPD_LANGUAGE_SEG_LEN] == '_') {
+        cands.push_back(norm.substr(0, PPD_LANGUAGE_SEG_LEN));
+    }
+}
 
-static bool LanguageInCupsList(ppd_file_t *ppd, const std::string &normalizedLanguage)
+static bool LanguageInCupsList(ppd_file_t *ppd, const std::vector<std::string> &cands)
 {
     ppd_attr_t *attr = ppdFindAttr(ppd, CUPS_LANGUAGES_KEYWORD, nullptr);
     if (attr == nullptr || attr->value == nullptr || strlen(attr->value) > SUPPORTED_LANGUAGES_MAX_VALUE_LEN) {
@@ -776,7 +784,8 @@ static bool LanguageInCupsList(ppd_file_t *ppd, const std::string &normalizedLan
             break;
         }
         std::string norm;
-        if (NormalizePpdLanguage(token, norm) && norm == normalizedLanguage) {
+        if (NormalizePpdLanguage(token, norm) &&
+            std::find(cands.begin(), cands.end(), norm) != cands.end()) {
             return true;
         }
     }
@@ -1003,15 +1012,15 @@ static void BuildLocalizedOptionTextMap(const PpdLocale &ctx,
     Json::Value &textMap, bool &hasTranslation)
 {
     Json::Value adapterMap;
-    PpdAdapter::BuildOptionTextMap(ctx.ppd, ctx.language, adapterMap);
+    PpdAdapter::BuildOptionTextMap(ctx.ppd, ctx.llCC, adapterMap);
     for (const auto &keyword : adapterMap.getMemberNames()) {
         const Json::Value &entry = adapterMap[keyword];
         if (!entry.isMember("default")) {
             continue;
         }
         Json::Value defLayer = entry["default"];
-        Json::Value langChoices = entry.isMember(ctx.language) ?
-            entry[ctx.language] : Json::Value(Json::objectValue);
+        Json::Value langChoices = entry.isMember(ctx.llCC) ?
+            entry[ctx.llCC] : Json::Value(Json::objectValue);
         if (!langChoices.empty()) {
             hasTranslation = true;
         }
@@ -1063,6 +1072,8 @@ static int32_t BuildLocalizedResultJson(const std::string &language,
 // language against cupsLanguages list, builds JSON from inline attributes only.
 bool QueryPpdAvailableLanguagesFromFile(const std::string &resolvedPpdFilePath, Json::Value &langs)
 {
+    /* DEFAULT view is sufficient here: only the non-localized cupsLanguages
+       attribute is read; localized (ll.) lines are irrelevant to this query. */
     if (resolvedPpdFilePath.empty()) {
         PRINT_HILOGW("ppd file path is empty");
         return false;
@@ -1081,20 +1092,22 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
     const std::string &language, std::string &resultJson)
 {
     resultJson.clear();
-    // Entry contract: normalize first (idempotent for SA-already-normalized input),
-    // so every caller of this library function shares one input tolerance
+    // Entry contract: caller tag stays verbatim (echoed as response key); normalization
+    // is internal, feeding the candidate chain exact -> base-language fallback.
     std::string normalizedLanguage;
     if (!NormalizePpdLanguage(language, normalizedLanguage)) {
         PRINT_HILOGE("GetLocalizedStringsFromPpd invalid language format");
         return E_PRINT_INVALID_PARAMETER;
     }
+    std::vector<std::string> langCands;
+    BuildLangCandidates(normalizedLanguage, langCands);
     ppd_file_t *ppd = _ppdOpenFile(resolvedPpdFilePath.c_str(), _PPD_LOCALIZATION_ALL);
     if (ppd == nullptr) {
         PRINT_HILOGE("Open PPD file failed");
         return E_PRINT_FILE_IO;
     }
-    if (!LanguageInCupsList(ppd, normalizedLanguage)) {
-        PRINT_HILOGE("Language not in cupsLanguages list, language: %{public}s", normalizedLanguage.c_str());
+    if (!LanguageInCupsList(ppd, langCands)) {
+        PRINT_HILOGE("Language not in cupsLanguages list, language: %{private}s", language.c_str());
         ppdClose(ppd);
         return E_PRINT_INVALID_PARAMETER;
     }
@@ -1104,7 +1117,7 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
         ppdClose(ppd);
         return E_PRINT_FILE_IO;
     }
-    PpdLocale ctx = {ppd, normalizedLanguage};
+    PpdLocale ctx = {ppd, language, normalizedLanguage};
     LocalizedResultParts parts;
     bool hasTranslation = false;
     BuildLocalizedAdvanceOptions(ctx, parts.advanceOptJs, hasTranslation);
@@ -1113,22 +1126,21 @@ int32_t GetLocalizedStringsFromPpd(const std::string &resolvedPpdFilePath,
     BuildLocalizedOptionTextMap(ctx, parts.optionTextMap, hasTranslation);
     ppdClose(ppd);
     if (!hasTranslation) {
-        PRINT_HILOGI("No translation found for language: %{public}s", normalizedLanguage.c_str());
+        PRINT_HILOGI("No translation found for language: %{private}s", language.c_str());
         return E_PRINT_NONE;
     }
-    return BuildLocalizedResultJson(normalizedLanguage, parts, resultJson);
+    return BuildLocalizedResultJson(language, parts, resultJson);
 }
 
 static int32_t QueryPrinterCapabilityFromPpdPathInternal(const std::string &ppdFilePath, PrinterCapability &printerCaps,
     bool hasVendorBundleContext, const std::string &ppdName)
 {
     PRINT_HILOGI("QueryPrinterCapabilityFromPpdPathInternal start %{private}s", ppdFilePath.c_str());
-    char *locale = setlocale(LC_ALL, "zh_CN.UTF-8");
-    if (locale == nullptr) {
-        PRINT_HILOGE("setlocale fail");
-        return E_PRINT_FILE_IO;
-    }
-    ppd_file_t *ppd = ppdOpenFile(ppdFilePath.c_str());
+    /* 与按需查询同视图：ALL 装载全部本地化属性行，_ppdLocalizedAttr 以显式
+     * ll_CC 查询、不依赖进程 locale；本地化行以 ll. 前缀独立存于 attrs，
+     * 不写回 option/choice 文本，default 层无污染。替代 setlocale 侧信道
+     * （进程全局态、无 zh locale 设备 setlocale 与 _ppdOpen 双重硬失败）。*/
+    ppd_file_t *ppd = _ppdOpenFile(ppdFilePath.c_str(), _PPD_LOCALIZATION_ALL);
     if (ppd == nullptr) {
         PRINT_HILOGE("Open PPD file failed");
         return E_PRINT_FILE_IO;

@@ -628,7 +628,7 @@ HWTEST_F(PrintServiceAbilityTest, GetPrinterLocalizedStrings_InvalidLanguageForm
 HWTEST_F(PrintServiceAbilityTest, GetPrinterLocalizedStrings_Bcp47Hit_Translation, TestSize.Level1)
 {
 #ifdef CUPS_ENABLE
-    // BCP47 full form is normalized to zh_CN at both SA and library entries (idempotent)
+    // BCP47 full form passes SA format check; library resolves via candidate chain, response echoes raw
     const std::string ppdName = "ut_loc_" + std::to_string(getpid()) + ".ppd";
     const std::string id = "ut_loc_" + std::to_string(getpid());
     auto service = sptr<PrintServiceAbility>::MakeSptr(PRINT_SERVICE_ID, true);

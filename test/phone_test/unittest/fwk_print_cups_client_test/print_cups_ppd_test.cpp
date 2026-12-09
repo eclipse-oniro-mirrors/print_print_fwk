@@ -772,7 +772,7 @@ static const Json::Value &FindAdvanceOption(const Json::Value &root, const std::
 // Pre-populated channel snapshot of advanceOptions, same preambles as production
 static Json::Value SnapshotAdvanceOptions(const std::string &ppdPath)
 {
-    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ppd_file_t *ppd = _ppdOpenFile(ppdPath.c_str(), _PPD_LOCALIZATION_ALL);
     EXPECT_NE(ppd, nullptr);
     Json::Value adv;
     if (ppd == nullptr) {
@@ -833,9 +833,8 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_ZhEqualsCapabilitySnapshot
     std::string ppdPath = CreatePpdWithLanguages();
     Json::Value capAdv = SnapshotAdvanceOptions(ppdPath);
     Json::Value root = QueryOk(ppdPath, "zh_CN");
-    // 语言无关不变式：条目集与 default 层两通道严格相等。zh 层**值**依赖进程
-    // locale（快照走 DEFAULT 本地化视图、查询走 ALL），环境不可比——只断言
-    // **形状**（恒写、与 default 等长）；zh 层的值一致性由 ZhQueryContract 覆盖。
+    // 预入与查询同走 _PPD_LOCALIZATION_ALL 视图（FR1/FR5）：
+    // zh 层不再依赖进程 locale，升级为**值**强相等。
     ASSERT_EQ(capAdv.size(), root["advanceOptions"].size());
     for (Json::ArrayIndex i = 0; i < capAdv.size(); i++) {
         const Json::Value &c = capAdv[i];
@@ -843,11 +842,39 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_ZhEqualsCapabilitySnapshot
         EXPECT_EQ(c["keyword"], q["keyword"]);
         EXPECT_EQ(c["uiType"], q["uiType"]);
         EXPECT_EQ(c["choice"]["default"], q["choice"]["default"]);
+        EXPECT_EQ(c["choice"]["zh_CN"], q["choice"]["zh_CN"]);
         EXPECT_EQ(c["optionText"]["default"], q["optionText"]["default"]);
-        EXPECT_EQ(c["choice"]["zh_CN"].size(), c["choice"]["default"].size());
-        EXPECT_EQ(q["choice"]["zh_CN"].size(), q["choice"]["default"].size());
+        EXPECT_EQ(c["optionText"]["zh_CN"], q["optionText"]["zh_CN"]);
     }
     RemoveLangPpd(ppdPath);
+}
+
+HWTEST_F(PrintCupsPpdTest, QueryPrinterCapabilityFromPPDFile_ZhLayerWithoutLocale, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*FileVersion: \"1.0\"\n"
+        "*LanguageEncoding: ISOLatin1\n*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n"
+        "*ModelName: \"T\"\n*NickName: \"T\"\n*cupsLanguages: \"en zh_CN\"\n") +
+        "*OpenUI PageSize: PickOne\n*OrderDependency: 10 AnySetup PageSize\n"
+        "*DefaultPageSize: A4\n"
+        "*PageSize A4/A4 Paper: \"<</PageSize[595 842]>>setpagedevice\"\n"
+        "*PageSize Letter/US Letter: \"<</PageSize[612 792]>>setpagedevice\"\n"
+        "*zh_CN.PageSize Letter/\u4fe1\u7eb8: \"<</PageSize[612 792]>>setpagedevice\"\n"
+        "*CloseUI: PageSize\n"
+        "*PaperDimension A4/A4: \"595 842\"\n"
+        "*PaperDimension Letter/Letter: \"612 792\"\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    PrinterCapability caps;
+    // 进程 locale 保持 C：ALL 视图下预入 zh 层必须命中，与 setlocale 无关
+    ASSERT_EQ(QueryPrinterCapabilityFromPPDFile(caps, ppdPath), E_PRINT_NONE);
+    Json::Value opt;
+    ASSERT_TRUE(PrintJsonUtil::Parse(caps.GetOption(), opt));
+    Json::Value sizeMap;
+    ASSERT_TRUE(PrintJsonUtil::Parse(opt["cupsOptions"]["mediaSizeMap"].asString(), sizeMap));
+    ASSERT_TRUE(sizeMap.isMember("zh_CN"));
+    ASSERT_TRUE(sizeMap["zh_CN"].isMember("na_letter_8.5x11in"));
+    EXPECT_EQ(sizeMap["zh_CN"]["na_letter_8.5x11in"].asString(), "\u4fe1\u7eb8");   // 信纸
+    EXPECT_TRUE(opt["cupsOptions"].isMember("defaultPageSizeId"));   // 默认纸张不受影响
+    RemoveTempFile(ppdPath);
 }
 
 HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_AdvanceOptionMaxLenMatchesCapability, TestSize.Level1)
@@ -933,12 +960,13 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_LanguageNormalizedInternal
     ASSERT_EQ(GetLocalizedStringsFromPpd(ppdPath, "zh-Hans-CN", resultJson), E_PRINT_NONE);
     Json::Value root;
     ASSERT_TRUE(PrintJsonUtil::Parse(resultJson, root));
-    EXPECT_EQ(root["language"].asString(), "zh_CN");
+    EXPECT_EQ(root["language"].asString(), "zh-Hans-CN");   // 契约：回显原文（FR5）
     EXPECT_TRUE(root.isMember("advanceOptions"));
     EXPECT_EQ(GetLocalizedStringsFromPpd(ppdPath, "1x", resultJson), E_PRINT_INVALID_PARAMETER);
     EXPECT_EQ(GetLocalizedStringsFromPpd(ppdPath, "ja", resultJson), E_PRINT_INVALID_PARAMETER);
     RemoveLangPpd(ppdPath);
 }
+
 
 // ===== T16: BuildPpdAvailableLanguages tests =====
 
@@ -1313,5 +1341,16 @@ HWTEST_F(PrintCupsPpdTest, CapabilityZh_MissTokensAreEmptyAndJsonValid, TestSize
     RemoveTempFile(ppdPath);
 }
 
+HWTEST_F(PrintCupsPpdTest, NormalizePpdLanguage_PunctuationAndGuards, TestSize.Level1)
+{
+    std::string out;
+    EXPECT_FALSE(NormalizePpdLanguage("z{h_CN", out));   // '{' falls both ASCII ranges
+    EXPECT_FALSE(NormalizePpdLanguage("zh[_CN", out));   // '[' rejected likewise
+    EXPECT_FALSE(NormalizePpdLanguage("abcdefgh", out)); // segment buffer full
+    EXPECT_FALSE(NormalizePpdLanguage("_", out));        // separator-only -> ll empty
+    EXPECT_FALSE(NormalizePpdLanguage("abcd", out));     // 4-letter first segment invalid
+}
+
 }  // namespace Print
+
 }  // namespace OHOS
