@@ -1398,8 +1398,7 @@ int32_t PrintServiceAbility::AddPrinter(const std::string &printerName, const st
     std::string protocol;
     std::string printQueue;
     if (!ParsePrinterUri(uri, printerIp, protocol, printQueue)) {
-        PRINT_HILOGE("ParsePrinterUri failed, errorCode: %{public}d, uri: %{private}s",
-            E_PRINT_INVALID_PRINTER, uri.c_str());
+        PRINT_HILOGE("ParsePrinterUri failed, uri: %{public}s", PrintUtils::AnonymizePrinterUri(uri).c_str());
         return E_PRINT_INVALID_PRINTER;
     }
     printerIp = PrintUtils::NormalizeIpv6(printerIp);
@@ -1410,8 +1409,7 @@ int32_t PrintServiceAbility::AddPrinter(const std::string &printerName, const st
         printerName.c_str(), printerIp.c_str(), protocol.c_str(), ppdName.c_str(), printQueue.c_str());
     vendorManager.SetConnectingPrinterName(printerName);
     if (!vendorManager.ConnectPrinterByIpAndPpd(formattedIp, protocol, ppdName, printQueue)) {
-        PRINT_HILOGE("ConnectPrinterByIpAndPpd failed, errorCode: %{public}d, printerName: %{public}s, \
-            printerIp: %{private}s", E_PRINT_SERVER_FAILURE, printerName.c_str(), printerIp.c_str());
+        PRINT_HILOGE("ConnectPrinterByIpAndPpd failed");
         return E_PRINT_SERVER_FAILURE;
     }
 
@@ -4747,8 +4745,7 @@ int32_t PrintServiceAbility::UpdatePrinterInSystem(const PrinterInfo &printerInf
 
     PrinterInfo printer;
     if (!PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, printer)) {
-        PRINT_HILOGE("can not find printer in system, errorCode: %{public}d, printerId: %{private}s",
-            E_PRINT_INVALID_PRINTER, printerId.c_str());
+        PRINT_HILOGE("can not find printer in system, printerId: %{public}s", printerId.c_str());
         return E_PRINT_INVALID_PRINTER;
     }
 
