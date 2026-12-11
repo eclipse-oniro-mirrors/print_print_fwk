@@ -1002,7 +1002,7 @@ int32_t ScanServiceAbility::Off(const std::string taskId, const std::string &typ
 void ScanServiceAbility::SendDeviceInfo(const ScanDeviceInfo &info, std::string event)
 {
     std::lock_guard<std::recursive_mutex> lock(apiMutex_);
-    SCAN_HILOGI("SendDeviceInfo [%{private}s], event = %{public}s", info.deviceId.c_str(), event.c_str());
+    SCAN_HILOGI("SendDeviceInfo [%{public}s], event = %{public}s", info.deviceId.c_str(), event.c_str());
     info.Dump();
     if (event.empty()) {
         SCAN_HILOGE("SendDeviceInfo parm has nullptr");
@@ -1039,7 +1039,8 @@ void ScanServiceAbility::SendDeviceList(std::vector<ScanDeviceInfo> &infos, std:
 void ScanServiceAbility::SendDeviceInfoSync(const ScanDeviceInfoSync &info, std::string event)
 {
     std::lock_guard<std::recursive_mutex> lock(apiMutex_);
-    SCAN_HILOGI("SendDeviceInfo [%{private}s], event = %{public}s", info.deviceId.c_str(), event.c_str());
+    SCAN_HILOGI("SendDeviceInfoSync [%{public}s], event = %{public}s", info.deviceId.c_str(),
+        event.c_str());
     if (event.empty()) {
         SCAN_HILOGE("SendDeviceInfoSync parm has nullptr");
         return;
@@ -1231,23 +1232,18 @@ std::string ScanServiceAbility::GetDeviceName(const std::string& scannerId)
     std::string ipAddress;
     int32_t portNumber = 0;
     if (!EsclDriverManager::ExtractIpAndPort(scannerId, ipAddress, portNumber)) {
-        return "";
+        SCAN_HILOGW("GetDeviceName: cannot extract ip, fallback to scannerId");
+        return scannerId;
     }
     ScanDeviceInfo info;
-    bool found = ScanSystemData::GetInstance().QueryScannerInfoByUniqueId(ipAddress, info);
-    if (!found) {
-        found = scannerDiscoverData_.GetEsclDevice(ipAddress, info);
-    }
-    if (!found) {
-        return "";
-    }
-    if (!info.GetDeviceName().empty()) {
+    bool found = ScanSystemData::GetInstance().QueryScannerInfoByUniqueId(
+                     ScannerDiscoveryMode::TCP_MODE + ipAddress, info) ||
+                 scannerDiscoverData_.GetEsclDevice(ipAddress, info);
+    if (found && !info.GetDeviceName().empty()) {
         return info.GetDeviceName();
     }
-    if (!info.GetManufacturer().empty() || !info.GetModel().empty()) {
-        return info.GetManufacturer() + "-" + info.GetModel();
-    }
-    return "";
+    SCAN_HILOGW("GetDeviceName: no name found, fallback to ip [%{private}s]", ipAddress.c_str());
+    return ipAddress;
 }
 
 void ScanServiceAbility::ProbeHttpsAndDowngrade(ScanDeviceInfo &info)

@@ -200,7 +200,7 @@ int32_t ScanMDnsDiscoveryObserver::HandleServiceFound(const MDnsServiceInfo &inf
 
 int32_t ScanMDnsResolveObserver::HandleResolveResult(const MDnsServiceInfo &info, int32_t retCode)
 {
-    SCAN_HILOGD("MDnsInfo name = [%{private}s], type = [%{private}s]", info.name.c_str(), info.type.c_str());
+    SCAN_HILOGI("MDnsInfo name = [%{public}s], type = [%{public}s]", info.name.c_str(), info.type.c_str());
     if (retCode != NETMANAGER_EXT_SUCCESS) {
         SCAN_HILOGW("mDNS resolve failed, retCode = [%{public}d]", retCode);
         return retCode;
@@ -226,13 +226,12 @@ int32_t ScanMDnsResolveObserver::HandleResolveResult(const MDnsServiceInfo &info
     if ((info.type == MDNS_TYPE_USCAN_TCP || info.type == MDNS_TYPE_USCANS_TCP)
         && EsclDriverManager::GenerateEsclScannerInfo(tcpInfo, scanInfo)) {
         scanInfo.deviceType = info.type;
-        // Only proceed if new device or upgrading http -> https
         ScanDeviceInfo existingInfo;
         bool alreadyExists = ScannerDiscoverData::GetInstance().GetEsclDevice(
             scanInfo.uniqueId, existingInfo);
-        if (alreadyExists && existingInfo.GetIsHttps()) {
-            SCAN_HILOGI("Skip for %{private}s: existing=https, new=%{public}s",
-                scanInfo.uniqueId.c_str(), tcpInfo.GetIsHttps() ? SCHEME_HTTPS : SCHEME_HTTP);
+        if (alreadyExists && existingInfo.GetIsHttps() && !scanInfo.GetIsHttps()) {
+            SCAN_HILOGI("Skip downgrade for %{public}s: existing=https, incoming=http",
+                scanInfo.uniqueId.c_str());
             return NETMANAGER_EXT_SUCCESS;
         }
         ScannerDiscoverData::GetInstance().SetEsclDevice(scanInfo.uniqueId, scanInfo);
