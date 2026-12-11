@@ -81,6 +81,7 @@ ohos_unittest("fwk_print_cups_client_test") {
     sources += [
       "${_test_path}/unittest/fwk_print_cups_client_test/print_cups_client_test.cpp",
       "${_test_path}/unittest/fwk_print_cups_client_test/print_cups_ppd_test.cpp",
+      "${_test_path}/unittest/fwk_print_cups_client_test/print_cups_ppd_lang_test.cpp",
       "${_test_path}/unittest/fwk_print_cups_client_test/print_cups_wrapper_test.cpp",
     ]
     cflags_cc += [ "-DCUPS_ENABLE" ]

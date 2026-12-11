@@ -3425,6 +3425,31 @@ HWTEST_F(PrintCupsClientTest, ParseStateReasons_NullParams_Test, TestSize.Level1
 }
 
 /**
+ * @tc.name: PrintCupsClientTest_ParseStateReasons_TimedOut
+ * @tc.desc: Map timed-out to network error and block the job
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(PrintCupsClientTest, ParseStateReasons_TimedOut_Test, TestSize.Level1)
+{
+    OHOS::Print::PrintCupsClient printCupsClient;
+    auto param = std::make_shared<JobMonitorParam>(PrintServiceAbility::GetInstance(),
+        TEST_SERVICE_JOB_ID,
+        TEST_CUPS_JOB_ID,
+        PRINTER_URI,
+        PRINTER_PRINTER_NAME,
+        PRINTER_PRINTER_ID,
+        nullptr);
+    strlcpy(param->job_printer_state_reasons, "timed-out", sizeof(param->job_printer_state_reasons));
+
+    printCupsClient.BuildMonitorPolicy(param);
+    printCupsClient.ParseStateReasons(param);
+
+    EXPECT_TRUE(param->isBlock);
+    EXPECT_EQ(param->substate, PRINT_JOB_BLOCKED_NETWORK_ERROR);
+}
+
+/**
  * @tc.name: PrintCupsClientTest_BuildMonitorPolicy_001
  * @tc.desc: BuildMonitorPolicy with null params
  * @tc.type: FUNC

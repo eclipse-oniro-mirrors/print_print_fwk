@@ -1237,12 +1237,12 @@ std::string ScanServiceAbility::GetDeviceName(const std::string& scannerId)
     }
     ScanDeviceInfo info;
     bool found = ScanSystemData::GetInstance().QueryScannerInfoByUniqueId(
-                     ScannerDiscoveryMode::TCP_MODE + ipAddress, info) ||
-                 scannerDiscoverData_.GetEsclDevice(ipAddress, info);
+        ScannerDiscoveryMode::TCP_MODE + ipAddress, info) ||
+        scannerDiscoverData_.GetEsclDevice(ipAddress, info);
     if (found && !info.GetDeviceName().empty()) {
         return info.GetDeviceName();
     }
-    SCAN_HILOGW("GetDeviceName: no name found, fallback to ip [%{private}s]", ipAddress.c_str());
+    SCAN_HILOGW("GetDeviceName: no name found, fallback to ip [%{public}s]", ipAddress.c_str());
     return ipAddress;
 }
 

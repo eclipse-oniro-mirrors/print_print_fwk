@@ -19,6 +19,7 @@
 #include "scan_service_ability.h"
 #include "escl_driver_manager.h"
 #undef private
+#include "scan_discover_data.h"
 #include "scan_system_data.h"
 #include "scan_constant.h"
 #include "sane_option_descriptor.h"
@@ -535,6 +536,47 @@ HWTEST_F(EsclDriverManagerTest, ShouldDowngradeBwMode_NonAirscanLineart_ReturnFa
     bool result = EsclDriverManager::ShouldDowngradeBwMode(scannerId, value);
 
     EXPECT_FALSE(result);
+}
+
+HWTEST_F(EsclDriverManagerTest, GenerateEsclScannerInfo_CarriesUuidAndIp, TestSize.Level1)
+{
+    ScanDeviceInfoTCP rawInfo;
+    rawInfo.addr = "192.168.1.100";
+    rawInfo.port = "80";
+    rawInfo.deviceName = "Office Scanner";
+    rawInfo.uuid = "uuid-1234";
+    ScanDeviceInfo info;
+
+    ASSERT_TRUE(EsclDriverManager::GenerateEsclScannerInfo(rawInfo, info));
+    EXPECT_EQ(info.GetUuid(), "uuid-1234");
+    EXPECT_EQ(info.GetUniqueId(), "192.168.1.100");
+    EXPECT_EQ(info.GetDeviceId(), "airscan:eSCL:scanner:http://192.168.1.100:80/eSCL/");
+    EXPECT_EQ(info.GetDiscoverMode(), ScannerDiscoveryMode::TCP_MODE);
+}
+
+HWTEST_F(EsclDriverManagerTest, SetEsclDevice_IpChanged_DropsStaleEntry, TestSize.Level1)
+{
+    auto& discoverData = ScannerDiscoverData::GetInstance();
+    discoverData.ClearEsclDevices();
+    ScanDeviceInfo oldInfo;
+    oldInfo.SetUuid("uuid-1");
+    oldInfo.SetDeviceId("airscan:eSCL:scanner:http://192.168.1.10:80/eSCL/");
+    oldInfo.SetUniqueId("192.168.1.10");
+    discoverData.SetEsclDevice("192.168.1.10", oldInfo);
+
+    ScanDeviceInfo newInfo;
+    newInfo.SetUuid("uuid-1");
+    newInfo.SetDeviceId("airscan:eSCL:scanner:http://192.168.1.20:80/eSCL/");
+    newInfo.SetUniqueId("192.168.1.20");
+    discoverData.SetEsclDevice("192.168.1.20", newInfo);
+
+    auto devices = discoverData.GetAllEsclDevices();
+    EXPECT_EQ(devices.size(), 1u);
+    ScanDeviceInfo found;
+    EXPECT_FALSE(discoverData.GetEsclDevice("192.168.1.10", found));
+    EXPECT_TRUE(discoverData.GetEsclDevice("192.168.1.20", found));
+    EXPECT_EQ(found.GetDeviceId(), "airscan:eSCL:scanner:http://192.168.1.20:80/eSCL/");
+    discoverData.ClearEsclDevices();
 }
 
 }  // namespace Scan

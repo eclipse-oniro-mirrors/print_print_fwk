@@ -436,7 +436,7 @@ void ScanDeviceInfo::Dump() const
     SCAN_HILOGD("deviceType = %{private}s", deviceType.c_str());
     SCAN_HILOGD("discoverMode = %{private}s", discoverMode.c_str());
     SCAN_HILOGD("serialNumber = %{private}s", serialNumber.c_str());
-    SCAN_HILOGI("deviceName = %{public}s", deviceName.c_str());
+    SCAN_HILOGD("deviceName = %{private}s", deviceName.c_str());
     SCAN_HILOGD("uniqueId = %{private}s", uniqueId.c_str());
 }
 
