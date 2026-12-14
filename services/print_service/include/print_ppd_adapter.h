@@ -32,6 +32,7 @@ using StdStringMultiMap = std::multimap<const std::string, const std::string>;
 enum class ResolverType {
     STANDARD,
     CACHE_SIZES,
+    CACHE_TYPES,
     CACHE_SOURCES,
     STANDALONE,
 };
