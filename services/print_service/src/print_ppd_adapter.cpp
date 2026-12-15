@@ -173,7 +173,7 @@ const std::multimap<const std::string, const CupsOptionInfo> CUPS_PPD_FIELD_MMAP
     {PRINT_PARAM_TYPE_PAGE_SIZE,
         {PPD_OPT_NAME_PAGESIZE, MMAP_CUPS_CHOICE_PAGE_SIZE, ResolverType::CACHE_SIZES}},
     {PRINT_PARAM_TYPE_MEDIA_TYPE,
-        {PPD_OPT_NAME_MEDIA_TYPE, MMAP_CUPS_CHOICE_MEDIA_TYPE, ResolverType::STANDARD}},
+        {PPD_OPT_NAME_MEDIA_TYPE, MMAP_CUPS_CHOICE_MEDIA_TYPE, ResolverType::CACHE_TYPES}},
     {PRINT_PARAM_TYPE_QUALITY,
         {PPD_OPT_NAME_PRINTQUALITY, MMAP_CUPS_CHOICE_QUALITY, ResolverType::STANDARD}},
     {PRINT_PARAM_TYPE_QUALITY,
@@ -295,6 +295,7 @@ std::string PpdAdapter::ResolveStandardTextKey(const ResolveContext &ctx, const 
 
 // Look up the CUPS PWG name by PPD choice name in ppd->cache
 // CACHE_SIZES: search cache->sizes (e.g. "A4" -> "iso_a4_210x297mm")
+// CACHE_TYPES: search cache->types (e.g. "CustomBond" -> "custom-bond")
 // CACHE_SOURCES: search cache->sources (e.g. "Main" -> "main")
 bool PpdAdapter::FindCacheEntry(ppd_file_t *ppd, ResolverType resolver,
     const char *choice, std::string &pwgKey)
@@ -303,6 +304,13 @@ bool PpdAdapter::FindCacheEntry(ppd_file_t *ppd, ResolverType resolver,
         for (int j = 0; j < ppd->cache->num_sizes; j++) {
             if (strcmp(ppd->cache->sizes[j].map.ppd, choice) == 0) {
                 pwgKey = ppd->cache->sizes[j].map.pwg;
+                return true;
+            }
+        }
+    } else if (resolver == ResolverType::CACHE_TYPES && ppd->cache != nullptr) {
+        for (int j = 0; j < ppd->cache->num_types; j++) {
+            if (strcmp(ppd->cache->types[j].ppd, choice) == 0) {
+                pwgKey = ppd->cache->types[j].pwg;
                 return true;
             }
         }
@@ -318,8 +326,8 @@ bool PpdAdapter::FindCacheEntry(ppd_file_t *ppd, ResolverType resolver,
 }
 
 // Unified builder: iterate PPD choices, resolve the key by ResolverType, build optionMap choices and textMap
-// CACHE_SIZES: take PWG key from cache->sizes; both optionMap and textMap use the same PWG key,
-// matching the application-side pageSize.name key for standard and custom sizes alike
+// CACHE_SIZES/CACHE_TYPES: take PWG key from cache->sizes/types; optionMap and textMap share it,
+// matching supportedPageSize/supportedMediaType for standard and custom choices alike
 // CACHE_SOURCES: take PWG key from cache->sources, use PPD choice name as textMap key
 // STANDALONE: use PPD choice name for both key and value (identity mapping)
 // STANDARD: reverse-lookup PWG value as key and convert to int enum as textMap key;
@@ -330,11 +338,14 @@ void PpdAdapter::BuildEntries(const ResolveContext &ctx, EntryResult &result)
     ppd_option_t *opt = ctx.opt;
     bool isStandalone = ctx.reverseChoiceMap->empty();
     bool useCache = (ctx.resolver == ResolverType::CACHE_SIZES ||
+        ctx.resolver == ResolverType::CACHE_TYPES ||
         ctx.resolver == ResolverType::CACHE_SOURCES) && ppd->cache != nullptr;
+    bool usePwgTextKey = ctx.resolver == ResolverType::CACHE_SIZES ||
+        ctx.resolver == ResolverType::CACHE_TYPES;
     for (int i = 0; i < opt->num_choices; i++) {
         std::string ppdKey;
         std::string textKey;
-        if (useCache && ctx.resolver == ResolverType::CACHE_SIZES) {
+        if (useCache && usePwgTextKey) {
             if (!FindCacheEntry(ppd, ctx.resolver, opt->choices[i].choice, ppdKey)) {
                 continue;
             }

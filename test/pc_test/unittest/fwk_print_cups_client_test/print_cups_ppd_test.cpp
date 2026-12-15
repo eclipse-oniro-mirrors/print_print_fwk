@@ -199,6 +199,23 @@ void ParsePrinterAttributesFromPPD(ppd_file_t *ppd, PrinterCapability &printerCa
 void GetAdvanceOptionsFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps);
 void ParseMediaTypeAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps);
 
+void ExpectMediaTypeMapsUseSupportedKeys(ppd_file_t *ppd, const Json::Value &optionMap,
+    const Json::Value &textMap)
+{
+    PrinterCapability printerCaps;
+    ParseMediaTypeAttributeFromPPD(ppd, printerCaps);
+    std::vector<std::string> supportedMediaTypes;
+    printerCaps.GetSupportedMediaType(supportedMediaTypes);
+    ASSERT_FALSE(supportedMediaTypes.empty());
+    const Json::Value &choices = optionMap["defaultMediaType"]["choices"];
+    const Json::Value &mediaTexts = textMap["MediaType"];
+    for (const auto &mediaType : supportedMediaTypes) {
+        EXPECT_TRUE(choices.isMember(mediaType)) << mediaType;
+        EXPECT_TRUE(mediaTexts["default"].isMember(mediaType)) << mediaType;
+        EXPECT_TRUE(mediaTexts["zh_CN"].isMember(mediaType)) << mediaType;
+    }
+}
+
 HWTEST_F(PrintCupsPpdTest, QueryPrinterCapabilityFromPPDFile_InvalidPath_ReturnsFileIOError, TestSize.Level1)
 {
     PrinterCapability printerCaps;
@@ -953,7 +970,7 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_MixedCaseChoices_NormalizesLookup, 
     RemoveTempFile(ppdPath);
 }
 
-HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedChoicesWithText_UsesPpdChoiceKeys, TestSize.Level1)
+HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedChoicesWithText_PreservesTranslations, TestSize.Level1)
 {
     std::string content = "*PPD-Adobe: \"4.3\"\n"
         "*FileVersion: \"1.0\"\n"
@@ -980,12 +997,15 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedChoicesWithText_UsesPpdChoi
     std::string ppdPath = CreateTempPpdFile(content);
     ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
     ASSERT_NE(ppd, nullptr);
+    ppd->cache = _ppdCacheCreateWithPPD(ppd);
+    ASSERT_NE(ppd->cache, nullptr);
 
     Json::Value optionMap;
     Json::Value textMap;
     PpdAdapter::BuildOptionMaps(ppd, optionMap, textMap);
 
     const Json::Value &choices = optionMap["defaultMediaType"]["choices"];
+    EXPECT_EQ(choices["custom-bond"].asString(), "CustomBond");
     EXPECT_EQ(choices["CustomBond"].asString(), "CustomBond");
     EXPECT_EQ(choices["stationery"].asString(), "Plain");
     EXPECT_EQ(optionMap["defaultColorMode"]["choices"]["Pantone"].asString(), "Pantone");
@@ -993,10 +1013,12 @@ HWTEST_F(PrintCupsPpdTest, BuildPpdOptionMap_UnmappedChoicesWithText_UsesPpdChoi
     EXPECT_EQ(colorTexts["default"]["Pantone"].asString(), "Pantone");
     EXPECT_EQ(colorTexts["zh_CN"]["Pantone"].asString(), "\u4e13\u8272");
     const Json::Value &mediaTexts = textMap["MediaType"];
-    EXPECT_EQ(mediaTexts["default"]["CustomBond"].asString(), "Bond Paper");
-    EXPECT_EQ(mediaTexts["zh_CN"]["CustomBond"].asString(), "\u7279\u79cd\u7eb8");
+    EXPECT_EQ(mediaTexts["default"]["custom-bond"].asString(), "Bond Paper");
+    EXPECT_EQ(mediaTexts["zh_CN"]["custom-bond"].asString(), "\u7279\u79cd\u7eb8");
     EXPECT_EQ(mediaTexts["default"]["stationery"].asString(), "Plain Paper");
     EXPECT_EQ(mediaTexts["zh_CN"]["stationery"].asString(), "\u666e\u901a\u7eb8");
+    EXPECT_FALSE(mediaTexts["default"].isMember("CustomBond"));
+    ExpectMediaTypeMapsUseSupportedKeys(ppd, optionMap, textMap);
 
     ppdClose(ppd);
     RemoveTempFile(ppdPath);
