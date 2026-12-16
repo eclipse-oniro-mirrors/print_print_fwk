@@ -428,7 +428,7 @@ HWTEST_F(ScanServiceAbilityTest, integer_sub_028_NeedRename, TestSize.Level1)
 HWTEST_F(ScanServiceAbilityTest, GetDeviceName_NoDiscovery_FallbackNonEmpty, TestSize.Level1)
 {
     SetUp();
-    std::string scannerId = "airscan:eSCL:scanner:http://203.0.113.7:80/eSCL/";
+    std::string scannerId = "airscan:eSCL:scanner:http://192.168.1.50:80/eSCL/";
     std::string deviceName = scanSa->GetDeviceName(scannerId);
     EXPECT_FALSE(deviceName.empty());
 
@@ -438,15 +438,15 @@ HWTEST_F(ScanServiceAbilityTest, GetDeviceName_NoDiscovery_FallbackNonEmpty, Tes
 HWTEST_F(ScanServiceAbilityTest, GetDeviceName_AddedScanner_ReturnsStoredName, TestSize.Level1)
 {
     SetUp();
-    const std::string uniqueId = "TCP10.9.9.9";
+    const std::string uniqueId = "TCP192.168.1.60";
     ScanDeviceInfo info;
     info.SetDiscoverMode(ScannerDiscoveryMode::TCP_MODE);
-    info.SetUniqueId("10.9.9.9");
-    info.SetDeviceId("airscan:eSCL:scanner:http://10.9.9.9:80/eSCL/");
+    info.SetUniqueId("192.168.1.60");
+    info.SetDeviceId("airscan:eSCL:scanner:http://192.168.1.60:80/eSCL/");
     info.SetDeviceName("Office Scanner");
     ScanSystemData::GetInstance().InsertScannerInfo(uniqueId, info);
 
-    EXPECT_EQ(scanSa->GetDeviceName("airscan:eSCL:scanner:http://10.9.9.9:80/eSCL/"),
+    EXPECT_EQ(scanSa->GetDeviceName("airscan:eSCL:scanner:http://192.168.1.60:80/eSCL/"),
         "Office Scanner");
 
     ScanSystemData::GetInstance().DeleteScannerInfo(uniqueId);
