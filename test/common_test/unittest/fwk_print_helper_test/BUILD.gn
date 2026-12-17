@@ -22,7 +22,6 @@ ohos_unittest("fwk_print_helper_test") {
   module_out_path = module_output_path
   include_dirs = [
     "../fwk_inner_napi_test/mock",
-    "${print_path}/frameworks/ohprint/include",
     "${print_path}/frameworks/models/print_models/include",
     "${print_utils_path}/include",
   ]
@@ -53,7 +52,6 @@ ohos_unittest("fwk_print_helper_test") {
 
   deps = [
     "${print_path}/etc/init:printservice.rc",
-    "${print_path}/frameworks/ohprint:ohprint",
     "${print_path}/frameworks/innerkitsimpl/print_impl:print_client",
     "${print_path}/frameworks/kits/extension:print_extension_framework",
     "${print_path}/frameworks/kits/extension:print_extension_module",

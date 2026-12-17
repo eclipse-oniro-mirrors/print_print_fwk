@@ -4909,15 +4909,6 @@ static std::shared_ptr<JobMonitorParam> CreateQueuedJobParam(const std::string &
     return param;
 }
 
-// PrintServiceAbility owns a VendorManager whose destructor touches the vendor
-// framework and is not safe to run in the unit-test process, so keep the mock
-// alive for the whole test process instead of destroying it.
-static MockPrintServiceAbility *GetMockServiceAbility()
-{
-    static MockPrintServiceAbility *mockAbility = new MockPrintServiceAbility();
-    return mockAbility;
-}
-
 /**
  * @tc.name: HandleJobIsQueued_PkiInvalid_BlocksJob
  * @tc.desc: cups-pki-invalid reason blocks the job with bad-certificate substate.
@@ -4925,7 +4916,7 @@ static MockPrintServiceAbility *GetMockServiceAbility()
  */
 HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_PkiInvalid_BlocksJob, TestSize.Level1)
 {
-    auto mockAbility = GetMockServiceAbility();
+    sptr<MockPrintServiceAbility> mockAbility = new MockPrintServiceAbility();
     EXPECT_CALL(*mockAbility, UpdatePrintJobState(TEST_SERVICE_JOB_ID,
         static_cast<uint32_t>(PRINT_JOB_BLOCKED),
         static_cast<uint32_t>(PRINT_JOB_BLOCKED_BAD_CERTIFICATE))).WillOnce(Return(E_PRINT_NONE));
@@ -4941,7 +4932,7 @@ HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_PkiInvalid_BlocksJob, TestSize.L
  */
 HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_PkiUnknown_BlocksJob, TestSize.Level1)
 {
-    auto mockAbility = GetMockServiceAbility();
+    sptr<MockPrintServiceAbility> mockAbility = new MockPrintServiceAbility();
     EXPECT_CALL(*mockAbility, UpdatePrintJobState(TEST_SERVICE_JOB_ID,
         static_cast<uint32_t>(PRINT_JOB_BLOCKED),
         static_cast<uint32_t>(PRINT_JOB_BLOCKED_BAD_CERTIFICATE))).WillOnce(Return(E_PRINT_NONE));
@@ -4957,7 +4948,7 @@ HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_PkiUnknown_BlocksJob, TestSize.L
  */
 HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_PkiSubstring_BlocksJob, TestSize.Level1)
 {
-    auto mockAbility = GetMockServiceAbility();
+    sptr<MockPrintServiceAbility> mockAbility = new MockPrintServiceAbility();
     EXPECT_CALL(*mockAbility, UpdatePrintJobState(TEST_SERVICE_JOB_ID,
         static_cast<uint32_t>(PRINT_JOB_BLOCKED),
         static_cast<uint32_t>(PRINT_JOB_BLOCKED_BAD_CERTIFICATE))).WillOnce(Return(E_PRINT_NONE));
@@ -4973,7 +4964,7 @@ HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_PkiSubstring_BlocksJob, TestSize
  */
 HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_NormalReason_NotPki, TestSize.Level1)
 {
-    auto mockAbility = GetMockServiceAbility();
+    sptr<MockPrintServiceAbility> mockAbility = new MockPrintServiceAbility();
     EXPECT_CALL(*mockAbility, UpdatePrintJobState(TEST_SERVICE_JOB_ID,
         static_cast<uint32_t>(PRINT_JOB_QUEUED),
         static_cast<uint32_t>(PRINT_JOB_COMPLETED_SUCCESS))).WillOnce(Return(E_PRINT_NONE));
@@ -4989,7 +4980,7 @@ HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_NormalReason_NotPki, TestSize.Le
  */
 HWTEST_F(PrintCupsClientTest, HandleJobIsQueued_EmptyReason_NotPki, TestSize.Level1)
 {
-    auto mockAbility = GetMockServiceAbility();
+    sptr<MockPrintServiceAbility> mockAbility = new MockPrintServiceAbility();
     EXPECT_CALL(*mockAbility, UpdatePrintJobState(TEST_SERVICE_JOB_ID,
         static_cast<uint32_t>(PRINT_JOB_QUEUED),
         static_cast<uint32_t>(PRINT_JOB_COMPLETED_SUCCESS))).WillOnce(Return(E_PRINT_NONE));

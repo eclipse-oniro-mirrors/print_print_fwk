@@ -21,12 +21,17 @@ group("unittest") {
   deps = [
     "${_test_base_path}/fwk_inner_napi_test:print_fwk_inner_napi_test",
     "${_test_base_path}/fwk_print_models_test:fwk_print_models_test",
-    "${_test_base_path}/extension_test:unittest",
+    "${_test_base_path}/extension_test:print_ext_test",
     "${_test_base_path}/fwk_ability_manager_adapter_test:print_ability_manager_adapter_test",
     "${_test_base_path}/fwk_print_helper_test:fwk_print_helper_test",
     "${_test_base_path}/service_test:scan_task_test",
-    "${_test_base_path}/service_test:sane_service_test",
-    "${_test_base_path}/scan_service_test:scan_service_common_test",
-    "${_test_base_path}/scan_service_test:scan_cert_tofu_test",
   ]
+
+  if (!print_fwk_feature_device_isolation) {
+    deps += [
+      "${_test_base_path}/service_test:sane_service_test",
+      "${_test_base_path}/scan_service_test:scan_service_common_test",
+      "${_test_base_path}/scan_service_test:scan_cert_tofu_test",
+    ]
+  }
 }
