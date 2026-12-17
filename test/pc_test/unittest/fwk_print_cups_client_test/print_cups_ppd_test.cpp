@@ -1831,11 +1831,13 @@ HWTEST_F(PrintCupsPpdTest, Utf8Sanitize_InvalidMidAndKeys, TestSize.Level1)
    不连带吞弃，净化为 "a"+NUL+"(tail"；旧实现 strlen 截断在首个 NUL（截成 "a"）*/
 HWTEST_F(PrintCupsPpdTest, Utf8Sanitize_ValueWithEmbeddedNul_StripsTailIllegalBytes, TestSize.Level1)
 {
-    std::string dirty = std::string("a\0", 2) + std::string("\xC3\x28tail", 7);
+    const char rawBytes[] = {'a', '\0', '\xC3', '\x28', 't', 'a', 'i', 'l'};
+    const char expectedBytes[] = {'a', '\0', '\x28', 't', 'a', 'i', 'l'};
+    const std::string dirty(rawBytes, sizeof(rawBytes));
     Json::Value root;
     root["k"] = dirty;
     OHOS::Print::Utf8Sanitize(root, "ut-embedded-nul");
-    const std::string want = std::string("a\0(tail", 7);
+    const std::string want(expectedBytes, sizeof(expectedBytes));
     EXPECT_EQ(root["k"].asString(), want);
 }
 
