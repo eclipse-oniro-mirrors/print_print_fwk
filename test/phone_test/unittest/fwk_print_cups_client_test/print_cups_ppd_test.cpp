@@ -1256,15 +1256,16 @@ HWTEST_F(PrintCupsPpdTest, Utf8Sanitize_InvalidMidAndKeys, TestSize.Level1)
     EXPECT_EQ(root["list"][1u].asString(), "ok");
 }
 
-/* 回归：值路径 getString 取真实区间。"a"+NUL+非法序列 C3 28+"tail"：
-   NUL 为合法码点保留，C3 28 剥离；旧实现 strlen 截断在首个 NUL，尾部漏检 */
+/* 回归：值路径 getString 取真实区间。"a"+NUL+C3 28+"tail"：
+   NUL 为合法码点保留；C3 缺合法延续字节被剥离，0x28 是独立合法 ASCII '('
+   不连带吞弃，净化为 "a"+NUL+"(tail"；旧实现 strlen 截断在首个 NUL（截成 "a"）*/
 HWTEST_F(PrintCupsPpdTest, Utf8Sanitize_ValueWithEmbeddedNul_StripsTailIllegalBytes, TestSize.Level1)
 {
     std::string dirty = std::string("a\0", 2) + std::string("\xC3\x28tail", 7);
     Json::Value root;
     root["k"] = dirty;
     OHOS::Print::Utf8Sanitize(root, "ut-embedded-nul");
-    const std::string want = std::string("a\0tail", 6);
+    const std::string want = std::string("a\0(tail", 7);
     EXPECT_EQ(root["k"].asString(), want);
 }
 
