@@ -1848,6 +1848,21 @@ HWTEST_F(PrintCupsPpdTest, Utf8Sanitize_InvalidMidAndKeys, TestSize.Level1)
     EXPECT_EQ(root["list"][1u].asString(), "ok");
 }
 
+/* 回归：值路径 getString 取真实区间。"a"+NUL+C3 28+"tail"：
+   NUL 为合法码点保留；C3 缺合法延续字节被剥离，0x28 是独立合法 ASCII '('
+   不连带吞弃，净化为 "a"+NUL+"(tail"；旧实现 strlen 截断在首个 NUL（截成 "a"）*/
+HWTEST_F(PrintCupsPpdTest, Utf8Sanitize_ValueWithEmbeddedNul_StripsTailIllegalBytes, TestSize.Level1)
+{
+    const char rawBytes[] = {'a', '\0', '\xC3', '\x28', 't', 'a', 'i', 'l'};
+    const char expectedBytes[] = {'a', '\0', '\x28', 't', 'a', 'i', 'l'};
+    const std::string dirty(rawBytes, sizeof(rawBytes));
+    Json::Value root;
+    root["k"] = dirty;
+    OHOS::Print::Utf8Sanitize(root, "ut-embedded-nul");
+    const std::string want(expectedBytes, sizeof(expectedBytes));
+    EXPECT_EQ(root["k"].asString(), want);
+}
+
 HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_Utf8TailTruncated_JsonValid, TestSize.Level1)
 {
     std::string ppdPath = CreateTempPpdFile(MakeTruncatedUtf8PpdContent());

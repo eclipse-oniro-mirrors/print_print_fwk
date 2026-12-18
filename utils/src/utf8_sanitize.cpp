@@ -121,11 +121,17 @@ std::string Utf8StripIllegal(const char *data, size_t len)
 bool Utf8TreeHasIllegal(const Json::Value &node)
 {
     if (node.isString()) {
-        /* jsoncpp 1.9.6 字符串 Value::size() 恒为 0，值路径取 asCString+strlen；
+        /* 值路径用 getString(&begin,&end) 取真实字节区间（jsoncpp 1.9.6
+           json_value.cpp:616）：嵌入 NUL 不截断、空缓冲显式失败、零拷贝；
+           asCString+strlen 在含 NUL 值上会漏检尾部。
            对象键路径用 memberName() 取 map 自有缓冲（it.key() 按值返回临时对象，
            对其 asCString 是悬垂指针，禁用） */
-        const char *buf = node.asCString();
-        return !Utf8BufClean(buf, strlen(buf));
+        char const *vbegin = nullptr;
+        char const *vend = nullptr;
+        if (!node.getString(&vbegin, &vend)) {
+            return false;
+        }
+        return !Utf8BufClean(vbegin, static_cast<size_t>(vend - vbegin));
     }
     if (node.isArray()) {
         for (const auto &item : node) {
@@ -150,9 +156,13 @@ bool Utf8TreeHasIllegal(const Json::Value &node)
 Json::Value SanitizeNode(const Json::Value &node, FixStat &stat)
 {
     if (node.isString()) {
-        const char *buf = node.asCString();
-        const size_t rawLen = strlen(buf);
-        std::string cleaned = Utf8StripIllegal(buf, rawLen);
+        char const *vbegin = nullptr;
+        char const *vend = nullptr;
+        if (!node.getString(&vbegin, &vend)) {
+            return Json::Value(std::string(""));
+        }
+        const size_t rawLen = static_cast<size_t>(vend - vbegin);
+        std::string cleaned = Utf8StripIllegal(vbegin, rawLen);
         if (cleaned.size() != rawLen) {
             stat.valueFixes++;
         }
