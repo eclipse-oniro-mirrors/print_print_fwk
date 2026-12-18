@@ -22,7 +22,6 @@
 #include <sstream>
 #include <cctype>
 #include "utf8_sanitize.h"
-#include "print_ppd_adapter.h"
 
 namespace OHOS::Print {
 using namespace std;
@@ -581,16 +580,6 @@ void SetOptionAttributeFromPPD(ppd_file_t *ppd, PrinterCapability &printerCaps)
         options["manufacturer"] = ppd->manufacturer;
     } else {
         options["manufacturer"] = "others";
-    }
-
-    Json::Value ppdOptionMap;
-    Json::Value ppdOptionTextMap;
-    PpdAdapter::BuildOptionMaps(ppd, ppdOptionMap, ppdOptionTextMap);
-    if (!ppdOptionMap.empty()) {
-        options["ppdDriverType"] = "ppd";
-        /* phone form keeps C2 contract: optionMap snapshot only, textMap channel
-           stays PC-only and is intentionally not persisted here */
-        options["ppdOptionMap"] = PrintJsonUtil::WriteString(ppdOptionMap);
     }
 
     options["ppdAvailableLanguages"] = BuildPpdAvailableLanguages(ppd);

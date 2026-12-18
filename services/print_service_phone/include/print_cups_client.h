@@ -47,7 +47,6 @@ struct JobParameters {
     std::string documentFormat;
     std::string mediaSize;
     std::string mediaType;
-    std::string ppdOptionMap;
     std::string color;
     std::string serviceJobId;
     std::vector<uint32_t> fdList;
@@ -156,8 +155,7 @@ public:
         PrinterCapability &printerCaps);
     int32_t QueryPrinterStatusByUri(const std::string &printerUri, PrinterStatus &status);
     int32_t DeleteCupsPrinter(const char *printerName);
-    void AddCupsPrintJob(const PrintJob &jobInfo, const std::string &userName,
-        const std::string &ppdOptionMap = "");
+    void AddCupsPrintJob(const PrintJob &jobInfo, const std::string &userName);
     void CancelCupsJob(std::string serviceJobId);
     void InterruptCupsJob(std::string serviceJobId);
 
@@ -244,8 +242,7 @@ private:
 
     void UpdateJobParameterByOption(Json::Value& optionJson, JobParameters *params);
     void UpdateJobParameterByBoolOption(Json::Value& optionJson, JobParameters *params);
-    JobParameters* BuildJobParameters(const PrintJob &jobInfo, const std::string &userName,
-        const std::string &ppdOptionMap = "");
+    JobParameters* BuildJobParameters(const PrintJob &jobInfo, const std::string &userName);
     void FillPrintSharedDir(JobParameters *params);
     std::string GetColorString(uint32_t colorCode);
     std::string GetMedieSize(const PrintJob &jobInfo);

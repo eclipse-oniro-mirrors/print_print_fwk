@@ -60,7 +60,6 @@ public:
     void UpdatePpdHashCode(const std::string &printerId, const std::string &ppdHashCode);
     bool QueryPrinterInfoById(const std::string &printerId, PrinterInfo &printerInfo);
     bool QueryPpdHashCodeByPrinterName(const std::string &standardPrinterName, std::string &ppdHashCode);
-    void GetPpdOptionMapByPrinterId(const std::string &printerId, std::string &ppdOptionMap);
     bool CheckPrinterBusy(const std::string &printerId);
     bool GetAllPrintUser(std::vector<int32_t> &allPrintUserList);
     void SetEnterpriseState(bool enable, bool isEnterprise);

@@ -1025,26 +1025,6 @@ bool PrintSystemData::CheckPrinterInfoJson(Json::Value &object, std::string &pri
     return true;
 }
 
-void PrintSystemData::GetPpdOptionMapByPrinterId(const std::string &printerId,
-    std::string &ppdOptionMap)
-{
-    ppdOptionMap.clear();
-    PrinterInfo printerInfo;
-    if (!QueryAddedPrinterInfoByPrinterId(printerId, printerInfo)) {
-        PRINT_HILOGE("QueryAddedPrinterInfo failed! Id=%{public}s", printerId.c_str());
-        return;
-    }
-    PrinterCapability capability;
-    printerInfo.GetCapability(capability);
-    Json::Value optionJson;
-    if (!PrintJsonUtil::Parse(capability.GetOption(), optionJson) || !optionJson.isObject()) {
-        return;
-    }
-    if (optionJson.isMember("ppdOptionMap") && optionJson["ppdOptionMap"].isString()) {
-        ppdOptionMap = optionJson["ppdOptionMap"].asString();
-    }
-}
-
 bool PrintSystemData::CheckPrinterBusy(const std::string &printerId)
 {
     PrinterInfo printer;

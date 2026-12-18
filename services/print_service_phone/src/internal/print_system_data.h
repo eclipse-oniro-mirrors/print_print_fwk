@@ -121,7 +121,6 @@ private:
     bool ConvertJsonToSupportedQuality(Json::Value &capsJson, PrinterCapability &printerCapability);
     bool ConvertJsonToSupportedOrientation(Json::Value &capsJson, PrinterCapability &printerCapability);
     bool GetPrinterCapabilityFromFile(std::string printerId, PrinterCapability &printerCapability);
-    void GetPpdOptionMapByPrinterId(const std::string &printerId, std::string &ppdOptionMap);
     bool CheckPrinterInfoJson(Json::Value &object, std::string &printerId);
     bool GetPrinterCapabilityFromJson(
         std::string printerId, Json::Value &jsonObject, PrinterCapability &printerCapability);

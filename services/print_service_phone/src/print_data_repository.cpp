@@ -139,12 +139,6 @@ bool PrintDataRepository::QueryPpdHashCodeByPrinterName(
     return systemData_->QueryPpdHashCodeByPrinterName(standardPrinterName, ppdHashCode);
 }
 
-void PrintDataRepository::GetPpdOptionMapByPrinterId(
-    const std::string &printerId, std::string &ppdOptionMap)
-{
-    systemData_->GetPpdOptionMapByPrinterId(printerId, ppdOptionMap);
-}
-
 bool PrintDataRepository::CheckPrinterBusy(const std::string &printerId)
 {
     return systemData_->CheckPrinterBusy(printerId);
