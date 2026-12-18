@@ -4744,7 +4744,10 @@ int32_t PrintServiceAbility::StartCupsPrintJob(const std::shared_ptr<PrintJob> &
 {
 #ifdef CUPS_ENABLE
     NotifyAppJobQueueChanged(QUEUE_JOB_LIST_PRINTING);
-    DelayedSingleton<PrintCupsClient>::GetInstance()->AddCupsPrintJob(*printJob, GetCallerUserName());
+    std::string ppdOptionMap;
+    PrintDataRepository::GetInstance().GetPpdOptionMapByPrinterId(printJob->GetPrinterId(), ppdOptionMap);
+    DelayedSingleton<PrintCupsClient>::GetInstance()->AddCupsPrintJob(*printJob, GetCallerUserName(),
+        ppdOptionMap);
     CallStatusBar();
 #endif  // CUPS_ENABLE
     KiaInterceptorManager::GetInstance().RemoveCallerAppId(printJob->GetJobId());

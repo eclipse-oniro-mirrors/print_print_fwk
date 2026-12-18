@@ -14,6 +14,7 @@
  */
 
 #include "print_cups_client.h"
+#include "print_ppd_adapter.h"
 
 #include <mutex>
 #include <string>
@@ -1093,10 +1094,11 @@ int32_t PrintCupsClient::QueryPrinterCapabilityFromPPD(
     return E_PRINT_NONE;
 }
 
-void PrintCupsClient::AddCupsPrintJob(const PrintJob &jobInfo, const std::string &userName)
+void PrintCupsClient::AddCupsPrintJob(const PrintJob &jobInfo, const std::string &userName,
+    const std::string &ppdOptionMap)
 {
     PRINT_HILOGI("[Job Id: %{public}s] AddCupsPrintJob start", jobInfo.GetJobId().c_str());
-    JobParameters *jobParams = BuildJobParameters(jobInfo, userName);
+    JobParameters *jobParams = BuildJobParameters(jobInfo, userName, ppdOptionMap);
     if (jobParams == nullptr) {
         PRINT_HILOGE("AddCupsPrintJob Params is nullptr");
         return;
@@ -1172,6 +1174,26 @@ int PrintCupsClient::FillMediaOptions(JobParameters *jobParams, int num_options,
 {
     PRINT_HILOGD("not borderless job options");
     num_options = cupsAddOption("fit-to-page", "true", num_options, options);
+    Json::Value mediaOptionMap;
+    if (!jobParams->ppdOptionMap.empty()) {
+        if (!PrintJsonUtil::Parse(jobParams->ppdOptionMap, mediaOptionMap)) {
+            PRINT_HILOGE("Parse ppdOptionMap failed in FillMediaOptions");
+        }
+    }
+    std::string inputSlot = GetInputSlotFromAdvancedOps(jobParams->advancedOpsJson);
+    const std::vector<std::pair<std::string, std::string>> mediaDims = {
+        {jobParams->mediaSize, PRINT_PARAM_TYPE_PAGE_SIZE},
+        {jobParams->mediaType, PRINT_PARAM_TYPE_MEDIA_TYPE},
+        {inputSlot, PPD_OPT_NAME_INPUT_SLOT},
+    };
+    std::vector<std::pair<std::string, std::string>> mediaResult;
+    if (PpdAdapter::ConvertMediaOptions(mediaOptionMap, mediaDims, mediaResult)) {
+        for (const auto &[optName, choice] : mediaResult) {
+            PRINT_HILOGI("PPD media: %{public}s=%{public}s", optName.c_str(), choice.c_str());
+            num_options = cupsAddOption(optName.c_str(), choice.c_str(), num_options, options);
+        }
+        return num_options;
+    }
     if (!jobParams->mediaType.empty()) {
         num_options = cupsAddOption(CUPS_MEDIA_TYPE, jobParams->mediaType.c_str(), num_options, options);
     } else {
@@ -2600,7 +2622,8 @@ void PrintCupsClient::FillPrintSharedDir(JobParameters *params)
     PRINT_HILOGD("Pass shared dir to cups: %{private}s", params->printSharedDir.c_str());
 }
 
-JobParameters *PrintCupsClient::BuildJobParameters(const PrintJob &jobInfo, const std::string &userName)
+JobParameters *PrintCupsClient::BuildJobParameters(const PrintJob &jobInfo, const std::string &userName,
+    const std::string &ppdOptionMap)
 {
     JobParameters *params = nullptr;
     if (!jobInfo.HasOption()) {
@@ -2630,6 +2653,7 @@ JobParameters *PrintCupsClient::BuildJobParameters(const PrintJob &jobInfo, cons
     params->mediaSize = GetMedieSize(jobInfo);
     params->color = GetColorString(jobInfo.GetColorMode());
     params->printerId = jobInfo.GetPrinterId();
+    params->ppdOptionMap = ppdOptionMap;
     params->printerName = PrintUtil::StandardizePrinterName(optionJson["printerName"].asString());
     params->printerUri = optionJson["printerUri"].asString();
     params->documentFormat = optionJson["documentFormat"].asString();

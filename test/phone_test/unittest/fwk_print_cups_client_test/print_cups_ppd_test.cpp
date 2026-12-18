@@ -1097,6 +1097,37 @@ HWTEST_F(PrintCupsPpdTest, GetLocalizedStringsFromPpd_HasNoOptionTextMapKey, Tes
     RemoveLangPpd(ppdPath);
 }
 
+
+/* phone fork 基线用例：能力快照产出 ppdOptionMap，介质契约词可回查；
+   textMap 不落盘（C2 契约） */
+HWTEST_F(PrintCupsPpdTest, QueryPrinterCapabilityFromPPDFile_PpdOptionMapMediaRoundTrip, TestSize.Level1)
+{
+    std::string content = std::string("*PPD-Adobe: \"4.3\"\n*FileVersion: \"1.0\"\n"
+        "*LanguageEncoding: ISOLatin1\n*LanguageLevel: \"2\"\n*Manufacturer: \"T\"\n"
+        "*ModelName: \"T\"\n*NickName: \"T\"\n") +
+        "*OpenUI MediaType: PickOne\n*OrderDependency: 20 AnySetup MediaType\n"
+        "*DefaultMediaType: Plain\n*MediaType Plain/Plain: \"\"\n"
+        "*MediaType Thick1/Thick1: \"\"\n*CloseUI: MediaType\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    PrinterCapability caps;
+    ASSERT_EQ(QueryPrinterCapabilityFromPPDFile(caps, ppdPath), E_PRINT_NONE);
+    Json::Value opt;
+    ASSERT_TRUE(PrintJsonUtil::Parse(caps.GetOption(), opt));
+    ASSERT_TRUE(opt.isMember("ppdOptionMap"));
+    EXPECT_FALSE(opt.isMember("ppdOptionTextMap"));   /* C2：手机形态不持久化 textMap */
+    Json::Value optMap;
+    ASSERT_TRUE(PrintJsonUtil::Parse(opt["ppdOptionMap"].asString(), optMap));
+    ASSERT_TRUE(optMap.isMember("defaultMediaType"));
+    const Json::Value &choices = optMap["defaultMediaType"]["choices"];
+    /* cache 契约词与厂商原词双键均在，值恒为可下发的厂商词 */
+    ASSERT_TRUE(choices.isMember("stationery"));
+    EXPECT_EQ(choices["stationery"].asString(), "Plain");
+    ASSERT_TRUE(choices.isMember("thick-1"));
+    EXPECT_EQ(choices["thick-1"].asString(), "Thick1");
+    EXPECT_EQ(choices["Thick1"].asString(), "Thick1");
+    RemoveTempFile(ppdPath);
+}
+
 HWTEST_F(PrintCupsPpdTest, QueryPpdAvailableLanguagesFromFile_EmptyAndOpenFail, TestSize.Level1)
 {
     Json::Value langs;
