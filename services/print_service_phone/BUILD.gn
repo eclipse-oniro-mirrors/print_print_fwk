@@ -64,7 +64,7 @@ if (print_fwk_feature_device_isolation) {
     "${_service_path}/src/print_service_stub.cpp",
     "${_service_path}/src/print_setting_data_helper.cpp",
     "${_service_path}/src/print_system_data.cpp",
-    "${print_path}/utils/src/utf8_sanitize.cpp",
+    "${_service_path}/src/utf8_sanitize.cpp",
     "${_service_path}/src/print_user_data.cpp",
     "${_service_path}/src/thread_sync_wait.cpp",
     "${_service_path}/src/vendor_bsuni_driver.cpp",
