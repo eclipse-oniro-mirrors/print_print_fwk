@@ -1197,7 +1197,8 @@ int32_t PrintServiceAbility::AddPrinter(const std::string &printerName, const st
     std::string printerIp = host;
     if (ret != HTTP_URI_STATUS_OK ||
         !DelayedSingleton<PrintCupsClient>::GetInstance()->IsIpAddress(printerIp.c_str())) {
-        PRINT_HILOGW("invalid parameter from uri, ret = %{public}u", ret);
+        PRINT_HILOGE("invalid parameter from uri, uri: %{public}s, ret = %{public}u",
+            PrintUtils::AnonymizePrinterUri(uri).c_str(), ret);
         return E_PRINT_INVALID_PRINTER;
     }
 
@@ -1211,7 +1212,7 @@ int32_t PrintServiceAbility::AddPrinter(const std::string &printerName, const st
         printerName.c_str(), printerIp.c_str(), protocol.c_str(), ppdName.c_str(), printQueue.c_str());
     vendorManager.SetConnectingPrinterName(printerName);
     if (!vendorManager.ConnectPrinterByIpAndPpd(printerIp, protocol, ppdName, printQueue)) {
-        PRINT_HILOGW("ConnectPrinterByIpAndPpd failed");
+        PRINT_HILOGE("ConnectPrinterByIpAndPpd failed");
         return E_PRINT_SERVER_FAILURE;
     }
 
@@ -3872,7 +3873,7 @@ int32_t PrintServiceAbility::UpdatePrinterInSystem(const PrinterInfo &printerInf
 
     PrinterInfo printer;
     if (!PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, printer)) {
-        PRINT_HILOGE("can not find printer in system");
+        PRINT_HILOGE("can not find printer in system, printerId: %{public}s", printerId.c_str());
         return E_PRINT_INVALID_PRINTER;
     }
     if (printerInfo.HasAlias()) {
