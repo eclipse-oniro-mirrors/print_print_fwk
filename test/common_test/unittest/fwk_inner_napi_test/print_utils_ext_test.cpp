@@ -523,8 +523,8 @@ INSTANTIATE_TEST_SUITE_P(AnonymizePrinterOptionCases, AnonymizePrinterOptionTest
     AnonymizePrinterOptionTestParam{
         R"json({"customPageSizeList":[{"id":"custom:123",
             "name":"MyForm(210x297mm)", "width":8268, "height":11693}]})json",
-        R"json({"customPageSizeList":[{"height":11693, "id":"custom:123",
-            "name":"MyF***********mm)", "width":8268}]})json"},
+        R"json({"customPageSizeList":[{"height":11693,"id":"custom:123",)json"
+        R"json("name":"M****m(210x297mm)","width":8268}]})json"},
     AnonymizePrinterOptionTestParam{
         R"json({"otherKey":"value"})json",
         R"json({"otherKey":"value"})json"}
@@ -590,6 +590,33 @@ INSTANTIATE_TEST_SUITE_P(AnonymizeStringCases, AnonymizeStringTest, testing::Val
     AnonymizeStringTestParam{"abcdefghij", "abc****hij"},
     AnonymizeStringTestParam{"", ""}
 ));
+
+// ==================== AnonymizeCustomPageSizeName Test ====================
+/**
+ * @tc.name: AnonymizeCustomPageSizeName_WithSizeSuffix
+ * @tc.desc: Verify only the user-named part is anonymized and the size suffix is kept as-is.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PrintUtilsExtTest, AnonymizeCustomPageSizeName_WithSizeSuffix, TestSize.Level2)
+{
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("MyForm(210x297mm)"), "M****m(210x297mm)");
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("ab(10x15mm)"), "**(10x15mm)");
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("MyVeryLongFormName(210x297mm)"),
+        "MyV************ame(210x297mm)");
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("My(Form(210x297mm)"), "M*****m(210x297mm)");
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("(210x297mm)"), "(210x297mm)");
+}
+
+/**
+ * @tc.name: AnonymizeCustomPageSizeName_WithoutSizeSuffix
+ * @tc.desc: Verify the whole name is anonymized when no size suffix exists.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PrintUtilsExtTest, AnonymizeCustomPageSizeName_WithoutSizeSuffix, TestSize.Level2)
+{
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("BadEntry"), "B******y");
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName(""), "");
+}
 
 /**
  * @tc.name: AnonymizeAliasKeyNotExist

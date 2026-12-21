@@ -102,6 +102,7 @@ public:
     static std::string AnonymizePrinterOption(const std::string &option);
     static void AnonymizeAdvancedOptions(Json::Value &advancedOptions);
     static std::string AnonymizeString(const std::string &value);
+    static std::string AnonymizeCustomPageSizeName(const std::string &name);
     static void AnonymizeAlias(Json::Value &optionJson);
     static void AnonymizeFileArray(Json::Value &optionJson, const std::string &key);
     static std::string AnonymizeJobName(const std::string &jobName);
