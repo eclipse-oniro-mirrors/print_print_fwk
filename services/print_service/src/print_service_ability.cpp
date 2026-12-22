@@ -6039,12 +6039,12 @@ bool PrintServiceAbility::AddPrintJobToHistoryList(const std::shared_ptr<PrintJo
 bool PrintServiceAbility::DeletePrintJobFromHistoryList(const std::string jobId)
 {
     PRINT_HILOGI("DeletePrintJobFromHistoryList start.");
-    auto currentUser = GetCurrentUserData();
-    if (currentUser == nullptr) {
-        PRINT_HILOGE("Current user is not added.");
+    auto userData = GetUserDataByJobId(jobId);
+    if (userData == nullptr) {
+        PRINT_HILOGE("Get user data failed.");
         return false;
     }
-    return currentUser->DeletePrintJobFromHistoryList(jobId);
+    return userData->DeletePrintJobFromHistoryList(jobId);
 }
 
 void PrintServiceAbility::UpdatePageSizeNameWithPrinterInfo(PrinterInfo &printerInfo, PrintPageSize &pageSize)

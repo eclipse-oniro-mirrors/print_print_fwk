@@ -131,6 +131,29 @@ HWTEST_F(PrintServiceAbilityTest, DeletePrintJobFromHistoryList, TestSize.Level1
     EXPECT_EQ(service->DeletePrintJobFromHistoryList(jobId), false);
 }
 
+HWTEST_F(PrintServiceAbilityTest, DeletePrintJobFromHistoryList_UsesJobOwnerUserData, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    const std::string jobId = "job-for-owner-user";
+    const std::string printerId = "printer-for-owner-user";
+    constexpr int32_t jobOwnerUserId = 1001;
+    constexpr int32_t currentUserId = 1002;
+    auto jobOwnerUserData = std::make_shared<PrintUserData>();
+    jobOwnerUserData->SetUserId(jobOwnerUserId);
+    service->printUserMap_[jobOwnerUserId] = jobOwnerUserData;
+    service->printUserMap_[currentUserId] = std::make_shared<PrintUserData>();
+    service->userJobMap_[jobId] = jobOwnerUserId;
+    auto printJob = std::make_shared<PrintJob>();
+    printJob->SetOption("{}");
+    ASSERT_TRUE(jobOwnerUserData->AddPrintJobToHistoryList(printerId, jobId, printJob));
+    uint32_t oldUid = OHOS::uid_;
+    OHOS::uid_ = currentUserId * 200000;
+    EXPECT_TRUE(service->DeletePrintJobFromHistoryList(jobId));
+    OHOS::uid_ = oldUid;
+    PrintJob deletedJob;
+    EXPECT_EQ(jobOwnerUserData->QueryHistoryPrintJobById(jobId, deletedJob), E_PRINT_INVALID_PRINTJOB);
+}
+
 HWTEST_F(PrintServiceAbilityTest, AddPrintJobToHistoryList, TestSize.Level1)
 {
     auto service = PrintServiceAbilityTest::CreateService();
