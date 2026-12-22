@@ -76,6 +76,7 @@ void *PrintFwkEnterpriseLoader::OpenLibrary() const
 const PrintFwkEnterpriseApi *PrintFwkEnterpriseLoader::ResolveApi(void *libHandle) const
 {
     using FactoryFn = const PrintFwkEnterpriseApi *(*)();
+    dlerror(); // clear previous error state
     auto factory = reinterpret_cast<FactoryFn>(dlsym(libHandle, FACTORY_SYMBOL));
     const char *dlsymErr = dlerror();
     if (dlsymErr != nullptr) {

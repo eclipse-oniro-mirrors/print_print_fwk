@@ -96,10 +96,12 @@ ohos_unittest("print_service_test") {
     "-Dprivate=public",
     "-Dprotected=public",
   ]
+  ldflags = [ "-Wl,--export-dynamic" ]
 
   if (print_fwk_feature_enterprise) {
     cflags_cc += [ "-DENTERPRISE_ENABLE" ]
     include_dirs += [ "${print_path}/services/print_service/enterprise/include" ]
+    sources += [ "${_test_path}/unittest/service_test/print_fwk_enterprise_loader_test.cpp" ]
   }
 
   external_deps = [

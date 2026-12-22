@@ -89,6 +89,7 @@ void *PrintFwkAgentClientLoader::OpenClientLibrary() const
 const PrintFwkAgentClientApi *PrintFwkAgentClientLoader::ResolveClientApi(void *libHandle) const
 {
     using FactoryFn = const PrintFwkAgentClientApi *(*)();
+    dlerror(); // clear previous error state
     auto factory = reinterpret_cast<FactoryFn>(dlsym(libHandle, FACTORY_SYMBOL));
     const char *dlsymErr = dlerror();
     if (dlsymErr != nullptr) {
