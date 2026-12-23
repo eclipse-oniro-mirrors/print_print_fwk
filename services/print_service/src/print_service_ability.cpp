@@ -2916,6 +2916,10 @@ void PrintServiceAbility::HandleJobBlockedState(const std::shared_ptr<PrintJob> 
     }
     auto jobUser = userJobMap_.find(printJob->GetJobId());
     int32_t userId = jobUser == userJobMap_.end() ? INVALID_USER_ID : jobUser->second;
+    if (IsPadMode(userId)) {
+        PRINT_HILOGI("Skip AI notifier in pad mode");
+        return;
+    }
     auto printerId = printJob->GetPrinterId();
     PrinterInfo printerInfo;
     if (QueryAddedPrinterInfoByPrinterId(printerId, printerInfo)) {
@@ -6509,6 +6513,16 @@ void PrintServiceAbility::RegisterSettingDataObserver()
 bool PrintServiceAbility::IsPcModeSupported()
 {
     return system::GetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false") == "true";
+}
+
+bool PrintServiceAbility::IsPadMode(int32_t userId)
+{
+    if (!IsPcModeSupported()) {
+        return false;
+    }
+    std::string value = PrintSettingDataHelper::GetInstance().Query(WINDOW_PCMODE_SWITCH_STATUS, userId, false);
+    PRINT_HILOGI("IsPadMode pcmode value: %{public}s", value.c_str());
+    return value == "false";
 }
 
 void PrintServiceAbility::MonitorModeChange()

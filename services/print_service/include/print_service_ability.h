@@ -385,6 +385,7 @@ private:
     void StopDiscoveryInternal();
     void RegisterSettingDataObserver();
     bool IsPcModeSupported();
+    bool IsPadMode(int32_t userId);
     void UpdatePpdForPreinstalledDriverPrinter();
     bool IsPreinstalledDriverPrinter(const std::string &printerName);
     void StartDiscoverPrinter();
