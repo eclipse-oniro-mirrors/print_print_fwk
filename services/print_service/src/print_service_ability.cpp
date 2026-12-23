@@ -929,7 +929,7 @@ int32_t PrintServiceAbility::StartDiscoverPrinter(const std::vector<std::string>
     }
     ManualStart();
 
-    PRINT_HILOGI("StartDiscoverPrinter start.");
+    PRINT_HILOGI("StartDiscoverPrinter start, extensionCount: %{public}zu", extensionIds.size());
 
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     std::string bundleName = DelayedSingleton<PrintBMSHelper>::GetInstance()->QueryCallerBundleName();
@@ -942,6 +942,7 @@ int32_t PrintServiceAbility::StartDiscoverPrinter(const std::vector<std::string>
     // update extensionList_
     std::vector<PrintExtensionInfo> newExtensionInfos;
     QueryAllExtension(newExtensionInfos);
+    PRINT_HILOGI("StartDiscoverPrinter queried extensions, count: %{public}zu", newExtensionInfos.size());
 
     std::lock_guard<std::recursive_mutex> lock(apiMutex_);
     std::lock_guard<std::recursive_mutex> discoveryLock(discoveryMutex_);
@@ -959,11 +960,14 @@ int32_t PrintServiceAbility::StartDiscoverPrinter(const std::vector<std::string>
 
 #ifdef REMOTE_SERVICE_ENABLE
     if (StartRemotePrinterDiscovery()) {
+        PRINT_HILOGI("StartDiscoverPrinter end, route: remote");
         return E_PRINT_NONE;
     }
 #endif
     vendorManager.StartDiscovery();
-    return StartExtensionDiscovery(extensionIds);
+    int32_t ret = StartExtensionDiscovery(extensionIds);
+    PRINT_HILOGI("StartDiscoverPrinter end, route: vendor/extension, ret: %{public}d", ret);
+    return ret;
 }
 
 bool PrintServiceAbility::DelayStartDiscovery(const std::string &extensionId)
@@ -1480,15 +1484,16 @@ int32_t PrintServiceAbility::AddPrinterToCupsInner(
 {
     PRINT_HILOGI("[Printer: %{public}s] AddPrinterToCupsInner start, printerUri: %{public}s, printerMake: %{public}s.",
         printerName.c_str(), PrintUtils::AnonymizePrinterUri(printerUri).c_str(), printerMake.c_str());
+    int32_t ret = E_PRINT_NONE;
 #ifdef CUPS_ENABLE
-    auto ret = DelayedSingleton<PrintCupsClient>::GetInstance()->AddPrinterToCups(printerUri, printerName, printerMake);
+    ret = DelayedSingleton<PrintCupsClient>::GetInstance()->AddPrinterToCups(printerUri, printerName, printerMake);
     if (ret != E_PRINT_NONE) {
         PRINT_HILOGW("AddPrinterToCups error = %{public}d.", ret);
         return ret;
     }
 #endif  // CUPS_ENABLE
-    PRINT_HILOGI("AddPrinterToCupsInner end.");
-    return E_PRINT_NONE;
+    PRINT_HILOGI("AddPrinterToCupsInner end, ret: %{public}d.", ret);
+    return ret;
 }
 
 int32_t PrintServiceAbility::ValidatePrinterForUpdateDiscovery(
@@ -2858,16 +2863,23 @@ int32_t PrintServiceAbility::UpdatePrintJobState(const std::string &jobId, uint3
 {
     ManualStart();
     if (state == PRINT_JOB_CREATE_FILE_COMPLETED) {
-        return AdapterGetFileCallBack(jobId, state, subState);
+        int32_t ret = AdapterGetFileCallBack(jobId, state, subState);
+        PRINT_HILOGI("[Job Id: %{public}s] UpdatePrintJobState file callback, ret: %{public}d", jobId.c_str(), ret);
+        return ret;
     }
 
     if (!checkJobState(state, subState)) {
+        PRINT_HILOGW("[Job Id: %{public}s] invalid print job state: %{public}u, subState: %{public}u",
+            jobId.c_str(), state, subState);
         return E_PRINT_INVALID_PARAMETER;
     }
 
     std::lock_guard<std::recursive_mutex> lock(apiMutex_);
 
-    return CheckAndSendQueuePrintJob(jobId, state, subState);
+    int32_t ret = CheckAndSendQueuePrintJob(jobId, state, subState);
+    PRINT_HILOGI("[Job Id: %{public}s, state: %{public}u, subState: %{public}u] UpdatePrintJobState ret: %{public}d",
+        jobId.c_str(), state, subState, ret);
+    return ret;
 }
 
 int32_t PrintServiceAbility::AdapterGetFileCallBack(const std::string &jobId, uint32_t state, uint32_t subState)
@@ -5644,7 +5656,8 @@ int32_t PrintServiceAbility::StartPrintJobInternal(const std::shared_ptr<PrintJo
         PRINT_HILOGW("printJob is null");
         return E_PRINT_SERVER_FAILURE;
     }
-    PRINT_HILOGI("StartPrintJobInternal, option: %{public}s",
+    PRINT_HILOGI("StartPrintJobInternal start, jobId: %{public}s, printerId: %{public}s, option: %{public}s",
+        printJob->GetJobId().c_str(), PrintUtils::AnonymizePrinterId(printJob->GetPrinterId()).c_str(),
         PrintUtils::AnonymizeJobOption(printJob->GetOption()).c_str());
     if (!FlushCacheFileToUserData(printJob->GetJobId())) {
         PRINT_HILOGW("Flush cache file failed");
@@ -5666,14 +5679,23 @@ int32_t PrintServiceAbility::StartPrintJobInternal(const std::shared_ptr<PrintJo
         printJob->GetJobId(), printJob->GetPrinterId());
 #endif
     if (isEprint(printJob->GetPrinterId())) {
-        return StartExtPrintJobInternal(printJob);
+        int32_t ret = StartExtPrintJobInternal(printJob);
+        PRINT_HILOGI("[Job Id: %{public}s] StartPrintJobInternal route: ePrint, ret: %{public}d",
+            printJob->GetJobId().c_str(), ret);
+        return ret;
     }
 #ifdef REMOTE_SERVICE_ENABLE
     if (IsRemotePrinter(printJob->GetPrinterId())) {
-        return StartExtPrintJobInternal(printJob);
+        int32_t ret = StartExtPrintJobInternal(printJob);
+        PRINT_HILOGI("[Job Id: %{public}s] StartPrintJobInternal route: remote, ret: %{public}d",
+            printJob->GetJobId().c_str(), ret);
+        return ret;
     }
 #endif  // REMOTE_SERVICE_ENABLE
-    return StartCupsPrintJob(printJob);
+    int32_t ret = StartCupsPrintJob(printJob);
+    PRINT_HILOGI("[Job Id: %{public}s] StartPrintJobInternal route: CUPS, ret: %{public}d",
+        printJob->GetJobId().c_str(), ret);
+    return ret;
 }
 
 int32_t PrintServiceAbility::StartExtPrintJobInternal(const std::shared_ptr<PrintJob> &printJob)
