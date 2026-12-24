@@ -537,8 +537,9 @@ napi_value CreateJsPrintExtensionContext(napi_env engine,
     napi_value object = objValue;
 
     std::unique_ptr<JsPrintExtensionContext> jsContext = std::make_unique<JsPrintExtensionContext>(context);
-    PRINT_CALL(engine, napi_wrap(engine, object, jsContext.release(),
+    PRINT_CALL(engine, napi_wrap(engine, object, jsContext.get(),
         JsPrintExtensionContext::Finalizer, nullptr, nullptr));
+    jsContext.release();
 
     // make handler
     handler_ = std::make_shared<AppExecFwk::EventHandler>(AppExecFwk::EventRunner::GetMainEventRunner());
