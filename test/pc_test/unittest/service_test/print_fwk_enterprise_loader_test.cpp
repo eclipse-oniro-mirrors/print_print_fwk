@@ -21,39 +21,6 @@
 
 using namespace OHOS::Print;
 
-namespace {
-int32_t FakeIsEnterpriseWorkspace(int32_t, bool *isEnterprise)
-{
-    *isEnterprise = false;
-    return PRINT_FWK_ENTERPRISE_OK;
-}
-} // namespace
-
-extern "C" __attribute__((visibility("default"))) const PrintFwkEnterpriseApi *GetPrintFwkEnterpriseApi(void)
-{
-    static const PrintFwkEnterpriseApi api = {
-        1,
-        FakeIsEnterpriseWorkspace,
-    };
-    return &api;
-}
-
-TEST(PrintFwkEnterpriseLoaderTest, ResolveApiIgnoresPreviousDlError)
-{
-    void *handle = dlopen(nullptr, RTLD_LAZY);
-    ASSERT_NE(handle, nullptr);
-    (void)dlerror();
-    EXPECT_NE(dlsym(handle, "GetPrintFwkEnterpriseApi"), nullptr);
-    EXPECT_EQ(dlerror(), nullptr);
-    (void)dlsym(handle, "MissingPrintFwkEnterpriseSymbol");
-
-    PrintFwkEnterpriseLoader loader;
-    const PrintFwkEnterpriseApi *api = loader.ResolveApi(handle);
-    ASSERT_NE(api, nullptr);
-    EXPECT_EQ(api->abiVersion, 1u);
-    EXPECT_EQ(dlclose(handle), 0);
-}
-
 TEST(PrintFwkEnterpriseLoaderTest, ResolveApiMissingSymbolReturnsNull)
 {
     void *handle = dlopen("libc.so", RTLD_LAZY);

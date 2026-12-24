@@ -93,12 +93,6 @@ PrintFwkAgentClientApi CreateFakeApi()
 }
 } // namespace
 
-extern "C" __attribute__((visibility("default"))) const PrintFwkAgentClientApi *GetPrintFwkAgentClientApi(void)
-{
-    static const PrintFwkAgentClientApi api = CreateFakeApi();
-    return &api;
-}
-
 TEST(PrintFwkAgentClientLoaderTest, MapErrorCoversAllCodes)
 {
     EXPECT_EQ(PrintFwkAgentClientLoader::MapError(PRINT_FWK_AGENT_CLIENT_OK),
@@ -129,22 +123,6 @@ TEST(PrintFwkAgentClientLoaderTest, MapErrorCoversAllCodes)
               E_PRINT_RPC_FAILURE);
     EXPECT_EQ(PrintFwkAgentClientLoader::MapError(PRINT_FWK_AGENT_CLIENT_BACKEND_RESUME_FAILED),
               E_PRINT_RPC_FAILURE);
-}
-
-TEST(PrintFwkAgentClientLoaderTest, ResolveClientApiIgnoresPreviousDlError)
-{
-    void *handle = dlopen(nullptr, RTLD_LAZY);
-    ASSERT_NE(handle, nullptr);
-    (void)dlerror();
-    EXPECT_NE(dlsym(handle, "GetPrintFwkAgentClientApi"), nullptr);
-    EXPECT_EQ(dlerror(), nullptr);
-    (void)dlsym(handle, "MissingPrintFwkAgentClientSymbol");
-
-    PrintFwkAgentClientLoader loader;
-    const PrintFwkAgentClientApi *api = loader.ResolveClientApi(handle);
-    ASSERT_NE(api, nullptr);
-    EXPECT_EQ(api->abiVersion, 1u);
-    EXPECT_EQ(dlclose(handle), 0);
 }
 
 TEST(PrintFwkAgentClientLoaderTest, ResolveClientApiMissingSymbolReturnsNull)

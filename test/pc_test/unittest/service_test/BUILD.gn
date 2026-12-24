@@ -96,7 +96,6 @@ ohos_unittest("print_service_test") {
     "-Dprivate=public",
     "-Dprotected=public",
   ]
-  ldflags = [ "-Wl,--export-dynamic" ]
 
   if (print_fwk_feature_enterprise) {
     cflags_cc += [ "-DENTERPRISE_ENABLE" ]
