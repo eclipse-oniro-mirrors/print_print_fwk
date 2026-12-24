@@ -67,8 +67,13 @@ napi_value ScanAsyncCall::Call(napi_env env, Context::ExecAction exec)
         return nullptr;
     }
     context_->work = work;
+    status = napi_queue_async_work(env, work);
+    if (status != napi_ok) {
+        SCAN_HILOGE("napi_queue_async_work failed, status: %{public}d", status);
+        DeleteContext(env, context_);
+        return nullptr;
+    }
     context_ = nullptr;
-    napi_queue_async_work(env, work);
     return promise;
 }
 
