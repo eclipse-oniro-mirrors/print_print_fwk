@@ -2579,6 +2579,7 @@ void PrintServiceAbility::NotifyCurrentUserChanged(const int32_t userId)
         currentUserId_ = userId;
     }
     PRINT_HILOGI("currentUserId_ is: %{public}d", currentUserId_);
+    pcModeState_.store(PcModeState::UNKNOWN);
 #ifdef EDM_PRINT_POLICY_ENABLE
     if (userId >= 0) {
         EdmPrintPolicyManager::GetInstance().OnUserSwitched(userId);
@@ -6485,16 +6486,17 @@ void PrintServiceAbility::RegisterSettingDataObserver()
     }
     PrintSettingDataObserver::ObserverCallback observerCallback = [this, userId]() {
         PRINT_HILOGI("observerCallback enter");
-        if (this->helper_ == nullptr) {
-            PRINT_HILOGE("Invalid print service helper.");
-            return;
-        }
         std::string value = PrintSettingDataHelper::GetInstance().Query(WINDOW_PCMODE_SWITCH_STATUS, userId, false);
         if (value.empty()) {
             PRINT_HILOGE("Query settings data failed.");
             return;
         }
+        pcModeState_.store(value == "false" ? PcModeState::PAD : PcModeState::PC);
         PRINT_HILOGI("observerCallback pcmode value: %{public}s", value.c_str());
+        if (this->helper_ == nullptr) {
+            PRINT_HILOGE("Invalid print service helper.");
+            return;
+        }
         if (value == "false") {
             this->helper_->DisconnectAbility(ExtensionAbilityType::SERVICE_EXTENSION_ABILITY);
         }
@@ -6517,12 +6519,26 @@ bool PrintServiceAbility::IsPcModeSupported()
 
 bool PrintServiceAbility::IsPadMode(int32_t userId)
 {
-    if (!IsPcModeSupported()) {
+    if (userId == INVALID_USER_ID || !IsPcModeSupported()) {
         return false;
     }
-    std::string value = PrintSettingDataHelper::GetInstance().Query(WINDOW_PCMODE_SWITCH_STATUS, userId, false);
-    PRINT_HILOGI("IsPadMode pcmode value: %{public}s", value.c_str());
-    return value == "false";
+    PcModeState state = pcModeState_.load();
+    if (state == PcModeState::UNKNOWN) {
+        int32_t currentUserId = GetCurrentUserId();
+        if (currentUserId == INVALID_USER_ID) {
+            return false;
+        }
+        std::string value = PrintSettingDataHelper::GetInstance().Query(WINDOW_PCMODE_SWITCH_STATUS,
+            currentUserId, false);
+        if (value.empty()) {
+            return false;
+        }
+        state = value == "false" ? PcModeState::PAD : PcModeState::PC;
+        pcModeState_.store(state);
+        PRINT_HILOGI("Query current user pcmode value: %{public}s", value.c_str());
+    }
+    PRINT_HILOGI("IsPadMode pcmode value: %{public}d", state == PcModeState::PAD);
+    return state == PcModeState::PAD;
 }
 
 void PrintServiceAbility::MonitorModeChange()
