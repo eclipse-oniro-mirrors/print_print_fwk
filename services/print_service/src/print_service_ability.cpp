@@ -6524,6 +6524,7 @@ bool PrintServiceAbility::IsPadMode(int32_t userId)
     }
     PcModeState state = pcModeState_.load();
     if (state == PcModeState::UNKNOWN) {
+        PRINT_HILOGI("PcModeState is unknown, query current user pcmode");
         int32_t currentUserId = GetCurrentUserId();
         if (currentUserId == INVALID_USER_ID) {
             return false;
@@ -6535,10 +6536,10 @@ bool PrintServiceAbility::IsPadMode(int32_t userId)
         }
         state = value == "false" ? PcModeState::PAD : PcModeState::PC;
         pcModeState_.store(state);
-        PRINT_HILOGI("Query current user pcmode value: %{public}s", value.c_str());
     }
-    PRINT_HILOGI("IsPadMode pcmode value: %{public}d", state == PcModeState::PAD);
-    return state == PcModeState::PAD;
+    bool isPadMode = state == PcModeState::PAD;
+    PRINT_HILOGI("IsPadMode: %{public}s", isPadMode ? "true" : "false");
+    return isPadMode;
 }
 
 void PrintServiceAbility::MonitorModeChange()
