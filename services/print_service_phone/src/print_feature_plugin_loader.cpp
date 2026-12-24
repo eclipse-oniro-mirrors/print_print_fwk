@@ -16,11 +16,9 @@
 #include "print_feature_plugin_loader.h"
 
 #include <dlfcn.h>
-#include <climits>
-#include <cstring>
-#include <unistd.h>
 
 #include "print_log.h"
+#include "print_utils.h"
 
 namespace OHOS::Print {
 
@@ -51,18 +49,14 @@ bool PrintFeaturePluginLoader::IsLoaded() const
     return handle_ != nullptr;
 }
 
-static std::string ResolveRealPath(const std::string &libPath)
+static void *OpenPluginLibrary(const std::string &libPath, const std::string &featureName)
 {
-    char resolvedPath[PATH_MAX] = {0};
-    if (realpath(libPath.c_str(), resolvedPath) == nullptr) {
-        PRINT_HILOGE("[%{public}s] resolve realpath failed: %{public}s", libPath.c_str(), strerror(errno));
-        return "";
+    std::string realPath;
+    if (!PrintUtils::ResolveAndValidatePath(libPath, realPath)) {
+        PRINT_HILOGE("[%{public}s] resolve and validate realpath failed", featureName.c_str());
+        return nullptr;
     }
-    return std::string(resolvedPath);
-}
 
-static void *OpenPluginLibrary(const std::string &realPath, const std::string &featureName)
-{
     void *handle = dlopen(realPath.c_str(), RTLD_LAZY);
     if (handle == nullptr) {
         PRINT_HILOGE("[%{public}s] dlopen failed: %{public}s", featureName.c_str(), dlerror());
@@ -78,17 +72,12 @@ bool PrintFeaturePluginLoader::Load()
         return true;
     }
 
-    std::string realPath = ResolveRealPath(libPath_);
-    if (realPath.empty()) {
-        return false;
-    }
-
-    handle_ = OpenPluginLibrary(realPath, featureName_);
+    handle_ = OpenPluginLibrary(libPath_, featureName_);
     if (handle_ == nullptr) {
         return false;
     }
 
-    PRINT_HILOGI("[%{public}s] plugin loaded: %{public}s", featureName_.c_str(), realPath.c_str());
+    PRINT_HILOGI("[%{public}s] plugin loaded.", featureName_.c_str());
     return true;
 }
 
