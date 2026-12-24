@@ -78,9 +78,10 @@ const PrintFwkEnterpriseApi *PrintFwkEnterpriseLoader::ResolveApi(void *libHandl
     using FactoryFn = const PrintFwkEnterpriseApi *(*)();
     dlerror(); // clear previous error state
     auto factory = reinterpret_cast<FactoryFn>(dlsym(libHandle, FACTORY_SYMBOL));
-    const char *dlsymErr = dlerror();
-    if (dlsymErr != nullptr) {
-        PRINT_HILOGE("PrintFwkEnterpriseLoader: dlsym(%{public}s) failed: %{public}s", FACTORY_SYMBOL, dlsymErr);
+    if (factory == nullptr) {
+        const char *dlsymErr = dlerror();
+        PRINT_HILOGE("PrintFwkEnterpriseLoader: dlsym(%{public}s) failed: %{public}s",
+            FACTORY_SYMBOL, dlsymErr != nullptr ? dlsymErr : "unknown error");
         return nullptr;
     }
 

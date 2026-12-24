@@ -91,10 +91,10 @@ const PrintFwkAgentClientApi *PrintFwkAgentClientLoader::ResolveClientApi(void *
     using FactoryFn = const PrintFwkAgentClientApi *(*)();
     dlerror(); // clear previous error state
     auto factory = reinterpret_cast<FactoryFn>(dlsym(libHandle, FACTORY_SYMBOL));
-    const char *dlsymErr = dlerror();
-    if (dlsymErr != nullptr) {
+    if (factory == nullptr) {
+        const char *dlsymErr = dlerror();
         PRINT_HILOGE("print_fwk_agent_client_loader: dlsym(%{public}s) "
-            "failed: %{public}s", FACTORY_SYMBOL, dlsymErr);
+            "failed: %{public}s", FACTORY_SYMBOL, dlsymErr != nullptr ? dlsymErr : "unknown error");
         return nullptr;
     }
 
