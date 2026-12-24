@@ -147,6 +147,16 @@ TEST(PrintFwkAgentClientLoaderTest, ResolveClientApiIgnoresPreviousDlError)
     EXPECT_EQ(dlclose(handle), 0);
 }
 
+TEST(PrintFwkAgentClientLoaderTest, ResolveClientApiMissingSymbolReturnsNull)
+{
+    void *handle = dlopen("libc.so", RTLD_LAZY);
+    ASSERT_NE(handle, nullptr);
+
+    PrintFwkAgentClientLoader loader;
+    EXPECT_EQ(loader.ResolveClientApi(handle), nullptr);
+    EXPECT_EQ(dlclose(handle), 0);
+}
+
 TEST(PrintFwkAgentClientLoaderTest, NotLoadedCallsReturnRpcFailure)
 {
     PrintFwkAgentClientLoader loader;

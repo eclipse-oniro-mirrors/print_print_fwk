@@ -53,3 +53,13 @@ TEST(PrintFwkEnterpriseLoaderTest, ResolveApiIgnoresPreviousDlError)
     EXPECT_EQ(api->abiVersion, 1u);
     EXPECT_EQ(dlclose(handle), 0);
 }
+
+TEST(PrintFwkEnterpriseLoaderTest, ResolveApiMissingSymbolReturnsNull)
+{
+    void *handle = dlopen("libc.so", RTLD_LAZY);
+    ASSERT_NE(handle, nullptr);
+
+    PrintFwkEnterpriseLoader loader;
+    EXPECT_EQ(loader.ResolveApi(handle), nullptr);
+    EXPECT_EQ(dlclose(handle), 0);
+}
