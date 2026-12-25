@@ -17,6 +17,7 @@
 #include "print_constant.h"
 #include "print_log.h"
 #include "print_json_util.h"
+#include "print_utils.h"
 
 namespace OHOS::Print {
 PrinterPreferences::PrinterPreferences()
@@ -510,7 +511,7 @@ void PrinterPreferences::Dump() const
         PRINT_HILOGD("defaultReverse: %{public}d", defaultReverse_);
     }
     if (hasOption_) {
-        PRINT_HILOGD("option: %{private}s", option_.c_str());
+        PRINT_HILOGD("option: %{private}s", PrintUtils::AnonymizePrinterOption(option_).c_str());
     }
     if (hasVendorOptions_) {
         PRINT_HILOGD("vendorOptions: %{private}s", vendorOptions_.c_str());
@@ -550,7 +551,7 @@ void PrinterPreferences::DumpInfo() const
         PRINT_HILOGI("defaultReverse: %{public}d", defaultReverse_);
     }
     if (hasOption_) {
-        PRINT_HILOGI("option: %{private}s", option_.c_str());
+        PRINT_HILOGI("option: %{private}s", PrintUtils::AnonymizePrinterOption(option_).c_str());
     }
     if (hasVendorOptions_) {
         PRINT_HILOGI("vendorOptions: %{private}s", vendorOptions_.c_str());

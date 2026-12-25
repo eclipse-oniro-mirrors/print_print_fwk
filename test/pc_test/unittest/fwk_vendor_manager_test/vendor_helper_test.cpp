@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 #include "vendor_helper.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "print_log.h"
 #include "ohprint.h"
 #include "print_json_util.h"

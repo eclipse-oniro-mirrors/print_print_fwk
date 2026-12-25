@@ -28,6 +28,7 @@
 #include "ability.h"
 #include "print_util.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "securec.h"
 
 namespace OHOS::Print {
@@ -592,7 +593,7 @@ std::string PrintUtils::AnonymizeCustomPageSizeName(const std::string &name)
 {
     auto pos = name.find_last_of('(');
     if (pos == std::string::npos) {
-        return AnonymizeString(name);
+        return name;
     }
     return AnonymizeString(name.substr(0, pos)) + name.substr(pos);
 }

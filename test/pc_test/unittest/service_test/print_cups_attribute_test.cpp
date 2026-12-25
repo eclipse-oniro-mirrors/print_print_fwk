@@ -17,6 +17,7 @@
 #include "print_cups_attribute.h"
 #include "print_service_converter.h"
 #include "print_json_util.h"
+#include "print_custom_page_size_constants.h"
 
 using namespace testing;
 using namespace testing::ext;

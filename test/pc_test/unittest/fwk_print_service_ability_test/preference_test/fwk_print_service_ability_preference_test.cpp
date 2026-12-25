@@ -14,6 +14,7 @@
  */
 
 #include "print_service_ability_test_common.h"
+#include "print_custom_page_size_constants.h"
 
 namespace OHOS {
 namespace Print {

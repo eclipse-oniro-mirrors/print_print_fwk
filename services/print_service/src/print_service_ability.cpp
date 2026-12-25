@@ -39,6 +39,7 @@
 #include "parameters.h"
 #include "print_bms_helper.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "print_custom_page_size_util.h"
 #include "print_data_repository.h"
 #include "print_feature_plugin_manager.h"
@@ -7814,8 +7815,9 @@ bool PrintServiceAbility::ValidateCustomPageSizeEntry(const PrintPageSize &item,
     // name format: <user-input>(<w>x<h>mm); validate user-input part length only.
     size_t openPos = name.find_last_of('(');
     std::string userInput = (openPos == std::string::npos) ? name : name.substr(0, openPos);
-    if (GetUtf8CharCount(userInput) > MAX_CUSTOM_PAGE_SIZE_NAME_LENGTH) {
-        PRINT_HILOGI("custom page size user input exceeds max length, name=%{public}s",
+    std::optional<uint32_t> userInputLen = GetUtf8CharCount(userInput);
+    if (!userInputLen.has_value() || userInputLen.value() > MAX_CUSTOM_PAGE_SIZE_NAME_LENGTH) {
+        PRINT_HILOGI("custom page size user input is invalid utf-8 or exceeds max length, name=%{public}s",
             PrintUtils::AnonymizeCustomPageSizeName(name).c_str());
         return false;
     }
