@@ -25,6 +25,7 @@ ohos_shared_library("print_ability_manager_adapter") {
   ]
   public_configs = [ ":ability_manager_adapter_config" ]
 
+  branch_protector_ret = "pac_ret"
   sanitize = {
     cfi = true
     cfi_cross_dso = true
