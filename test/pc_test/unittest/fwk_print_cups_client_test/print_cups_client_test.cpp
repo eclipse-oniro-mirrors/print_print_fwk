@@ -1610,12 +1610,12 @@ HWTEST_F(PrintCupsClientTest, PrintCupsClientTest_0069_NeedRename, TestSize.Leve
 }
 
 /**
- * @tc.name: GetMedieSize_CustomPageSizeId_ReturnsCupsFormat
- * @tc.desc: Verify GetMedieSize returns Custom.WxHmm format for custom page size id
+ * @tc.name: GetMedieSize_CustomPageSizeId_UsesNameAsIs
+ * @tc.desc: Verify GetMedieSize returns the page size name as-is for custom page size id
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(PrintCupsClientTest, GetMedieSize_CustomPageSizeId_ReturnsCupsFormat, TestSize.Level1)
+HWTEST_F(PrintCupsClientTest, GetMedieSize_CustomPageSizeId_UsesNameAsIs, TestSize.Level1)
 {
     OHOS::Print::PrintCupsClient printCupsClient;
     PrintJob testJob;
@@ -1634,7 +1634,7 @@ HWTEST_F(PrintCupsClientTest, GetMedieSize_CustomPageSizeId_ReturnsCupsFormat, T
     testJob.SetPrinterId("printid-1234");
     testJob.SetOption(JOB_OPTIONS);
     std::string pageSizeName = printCupsClient.GetMedieSize(testJob);
-    EXPECT_EQ("Custom.210x297mm", pageSizeName);
+    EXPECT_EQ("MyForm(210x297mm)", pageSizeName);
 }
 
 /**
@@ -2697,7 +2697,7 @@ HWTEST_F(PrintCupsClientTest, BuildCupsOptionParamsByPrintJob_CustomPageSizeId_U
     printCupsClient.BuildCupsOptionParamsByPrintJob(jobInfo, jobParams, mapParams);
     auto iter = mapParams.find(PRINT_PARAM_TYPE_PAGE_SIZE);
     EXPECT_TRUE(iter != mapParams.end());
-    EXPECT_EQ(iter->second, std::string("Custom.210x297mm"));
+    EXPECT_EQ(iter->second, customName);
 }
 
 HWTEST_F(PrintCupsClientTest, CheckOptionConflicts_Test, TestSize.Level1)

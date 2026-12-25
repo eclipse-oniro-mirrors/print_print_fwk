@@ -586,6 +586,17 @@ std::string PrintUtils::AnonymizeJobOption(const std::string &option)
     return PrintJsonUtil::WriteString(optionJson);
 }
 
+// 自定义纸张名格式为 "<用户命名>(WxHmm)"：仅匿名用户命名部分，保留括号内的尺寸明文；
+// 不含尺寸后缀时整串匿名。
+std::string PrintUtils::AnonymizeCustomPageSizeName(const std::string &name)
+{
+    auto pos = name.find_last_of('(');
+    if (pos == std::string::npos) {
+        return AnonymizeString(name);
+    }
+    return AnonymizeString(name.substr(0, pos)) + name.substr(pos);
+}
+
 std::string PrintUtils::AnonymizePrinterOption(const std::string &option)
 {
     Json::Value optionJson;
@@ -598,7 +609,8 @@ std::string PrintUtils::AnonymizePrinterOption(const std::string &option)
         for (Json::ArrayIndex i = 0; i < list.size(); ++i) {
             if (list[i].isObject() && PrintJsonUtil::IsMember(list[i], CUSTOM_PAGE_SIZE_ITEM_NAME) &&
                 list[i][CUSTOM_PAGE_SIZE_ITEM_NAME].isString()) {
-                list[i][CUSTOM_PAGE_SIZE_ITEM_NAME] = AnonymizeString(list[i][CUSTOM_PAGE_SIZE_ITEM_NAME].asString());
+                list[i][CUSTOM_PAGE_SIZE_ITEM_NAME] =
+                    AnonymizeCustomPageSizeName(list[i][CUSTOM_PAGE_SIZE_ITEM_NAME].asString());
             }
         }
     }

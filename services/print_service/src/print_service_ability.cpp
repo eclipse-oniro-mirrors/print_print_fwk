@@ -7816,7 +7816,7 @@ bool PrintServiceAbility::ValidateCustomPageSizeEntry(const PrintPageSize &item,
     std::string userInput = (openPos == std::string::npos) ? name : name.substr(0, openPos);
     if (GetUtf8CharCount(userInput) > MAX_CUSTOM_PAGE_SIZE_NAME_LENGTH) {
         PRINT_HILOGI("custom page size user input exceeds max length, name=%{public}s",
-            PrintUtils::AnonymizeString(name).c_str());
+            PrintUtils::AnonymizeCustomPageSizeName(name).c_str());
         return false;
     }
     if (!usedIds.insert(id).second) {

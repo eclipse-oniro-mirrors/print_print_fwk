@@ -3059,10 +3059,6 @@ std::string PrintCupsClient::GetMedieSize(const PrintJob &jobInfo)
 {
     PrintPageSize pageSize;
     jobInfo.GetPageSize(pageSize);
-    if (pageSize.GetId().compare(0, CUSTOM_PAGE_SIZE_ID_PREFIX.size(),
-        CUSTOM_PAGE_SIZE_ID_PREFIX) == 0) {
-        return ConvertCustomPageSizeNameForCups(pageSize);
-    }
     return pageSize.GetName();
 }
 
@@ -3957,16 +3953,11 @@ void PrintCupsClient::BuildCupsOptionParamsByPreferences(
 void PrintCupsClient::BuildCupsOptionParamsByPrintJob(const PrintJob &printJob,
     const JobParameters &jobParams, StdStringMap &mapParams)
 {
+    // startPrintJob 路径：pageSize.name 经 napi 层透传已是 "Custom.WxHmm" 格式，直接使用
     PrintPageSize pageSize;
     printJob.GetPageSize(pageSize);
-    const std::string &pageSizeId = pageSize.GetId();
-    if (pageSizeId.compare(0, CUSTOM_PAGE_SIZE_ID_PREFIX.size(),
-        CUSTOM_PAGE_SIZE_ID_PREFIX) == 0) {
-        mapParams[PRINT_PARAM_TYPE_PAGE_SIZE] = ConvertCustomPageSizeNameForCups(pageSize);
-    } else {
-        // Match the PPD cache by map.pwg (pageSize.name), same as the actual media dispatch path.
-        mapParams[PRINT_PARAM_TYPE_PAGE_SIZE] = pageSize.GetName();
-    }
+    // Match the PPD cache by map.pwg (pageSize.name), same as the actual media dispatch path.
+    mapParams[PRINT_PARAM_TYPE_PAGE_SIZE] = pageSize.GetName();
     mapParams[PRINT_PARAM_TYPE_DUPLEX_MODE] = jobParams.duplex;
     mapParams[PRINT_PARAM_TYPE_QUALITY] = jobParams.printQuality;
     mapParams[PRINT_PARAM_TYPE_COLOR_MODE] = jobParams.color;

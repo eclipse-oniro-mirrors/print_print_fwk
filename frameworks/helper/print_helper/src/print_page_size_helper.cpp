@@ -17,6 +17,7 @@
 #include "napi_print_utils.h"
 #include "print_constant.h"
 #include "print_log.h"
+#include "print_utils.h"
 #include <sstream>
 
 namespace OHOS::Print {
@@ -60,6 +61,13 @@ std::shared_ptr<PrintPageSize> PrintPageSizeHelper::BuildFromJsEx(napi_env env, 
         return nullptr;
     }
     PrintPageSize pageSize(id, name, width, height);
+    bool isStoredCustomPageSize = id.compare(0, CUSTOM_PAGE_SIZE_ID_PREFIX.size(), CUSTOM_PAGE_SIZE_ID_PREFIX) == 0;
+    if (isStoredCustomPageSize) {
+        PRINT_HILOGI("Stored custom page size, keep as-is, id: %{public}s, name: %{public}s",
+            id.c_str(), PrintUtils::AnonymizeCustomPageSizeName(name).c_str());
+        *nativeObj = std::move(pageSize);
+        return nativeObj;
+    }
     PAGE_SIZE_ID ret = PrintPageSize::MatchPageSize(name);
     // Preserve MatchPageSize semantics and the legacy conversion fallback. Only an existing
     // custom PWG name must pass through unchanged: it is the application key and the map.pwg
