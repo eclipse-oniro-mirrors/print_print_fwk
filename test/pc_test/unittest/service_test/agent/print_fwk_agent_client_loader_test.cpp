@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 
+#include <dlfcn.h>
+
 #include "print_constant.h"
 #include "agent/print_fwk_agent_client_loader.h"
 
@@ -121,6 +123,16 @@ TEST(PrintFwkAgentClientLoaderTest, MapErrorCoversAllCodes)
               E_PRINT_RPC_FAILURE);
     EXPECT_EQ(PrintFwkAgentClientLoader::MapError(PRINT_FWK_AGENT_CLIENT_BACKEND_RESUME_FAILED),
               E_PRINT_RPC_FAILURE);
+}
+
+TEST(PrintFwkAgentClientLoaderTest, ResolveClientApiMissingSymbolReturnsNull)
+{
+    void *handle = dlopen("libc.so", RTLD_LAZY);
+    ASSERT_NE(handle, nullptr);
+
+    PrintFwkAgentClientLoader loader;
+    EXPECT_EQ(loader.ResolveClientApi(handle), nullptr);
+    EXPECT_EQ(dlclose(handle), 0);
 }
 
 TEST(PrintFwkAgentClientLoaderTest, NotLoadedCallsReturnRpcFailure)
