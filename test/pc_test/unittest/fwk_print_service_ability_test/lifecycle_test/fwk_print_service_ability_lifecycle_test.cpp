@@ -301,6 +301,54 @@ HWTEST_F(PrintServiceAbilityTest, RegisterSettingDataObserver_WhenPcModeNotSuppo
     OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false");
 }
 
+HWTEST_F(PrintServiceAbilityTest, IsPadMode_WhenUserIdNotCurrent_ShouldReturnFalse, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "true");
+    service->pcModeState_.store(PrintServiceAbility::PcModeState::PAD);
+    int32_t currentUserId = service->GetCurrentUserId();
+    EXPECT_FALSE(service->IsPadMode(currentUserId + 1));
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false");
+}
+
+HWTEST_F(PrintServiceAbilityTest, IsPadMode_WhenPadModeForCurrentUser_ShouldReturnTrue, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "true");
+    service->pcModeState_.store(PrintServiceAbility::PcModeState::PAD);
+    int32_t currentUserId = service->GetCurrentUserId();
+    EXPECT_TRUE(service->IsPadMode(currentUserId));
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false");
+}
+
+HWTEST_F(PrintServiceAbilityTest, IsPadMode_WhenPcModeForCurrentUser_ShouldReturnFalse, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "true");
+    service->pcModeState_.store(PrintServiceAbility::PcModeState::PC);
+    int32_t currentUserId = service->GetCurrentUserId();
+    EXPECT_FALSE(service->IsPadMode(currentUserId));
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false");
+}
+
+HWTEST_F(PrintServiceAbilityTest, IsPadMode_WhenUserIdInvalid_ShouldReturnFalse, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "true");
+    service->pcModeState_.store(PrintServiceAbility::PcModeState::PAD);
+    EXPECT_FALSE(service->IsPadMode(INVALID_USER_ID));
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false");
+}
+
+HWTEST_F(PrintServiceAbilityTest, IsPadMode_WhenPcModeNotSupported_ShouldReturnFalse, TestSize.Level1)
+{
+    auto service = PrintServiceAbilityTest::CreateService();
+    OHOS::system::SetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false");
+    service->pcModeState_.store(PrintServiceAbility::PcModeState::PAD);
+    int32_t currentUserId = service->GetCurrentUserId();
+    EXPECT_FALSE(service->IsPadMode(currentUserId));
+}
+
 HWTEST_F(PrintServiceAbilityTest, IsModeChangeEnd_WhenValueDefaultAndLastDifferent_ShouldReturnTrue, TestSize.Level1)
 {
     auto service = PrintServiceAbilityTest::CreateService();

@@ -2929,6 +2929,10 @@ void PrintServiceAbility::HandleJobBlockedState(const std::shared_ptr<PrintJob> 
     }
     auto jobUser = userJobMap_.find(printJob->GetJobId());
     int32_t userId = jobUser == userJobMap_.end() ? INVALID_USER_ID : jobUser->second;
+    if (IsPadMode(userId)) {
+        PRINT_HILOGI("Skip AI notifier in pad mode");
+        return;
+    }
     auto printerId = printJob->GetPrinterId();
     PrinterInfo printerInfo;
     if (QueryAddedPrinterInfoByPrinterId(printerId, printerInfo)) {
@@ -6504,16 +6508,17 @@ void PrintServiceAbility::RegisterSettingDataObserver()
     }
     PrintSettingDataObserver::ObserverCallback observerCallback = [this, userId]() {
         PRINT_HILOGI("observerCallback enter");
-        if (this->helper_ == nullptr) {
-            PRINT_HILOGE("Invalid print service helper.");
-            return;
-        }
         std::string value = PrintSettingDataHelper::GetInstance().Query(WINDOW_PCMODE_SWITCH_STATUS, userId, false);
         if (value.empty()) {
             PRINT_HILOGE("Query settings data failed.");
             return;
         }
+        pcModeState_.store(value == "false" ? PcModeState::PAD : PcModeState::PC);
         PRINT_HILOGI("observerCallback pcmode value: %{public}s", value.c_str());
+        if (this->helper_ == nullptr) {
+            PRINT_HILOGE("Invalid print service helper.");
+            return;
+        }
         if (value == "false") {
             this->helper_->DisconnectAbility(ExtensionAbilityType::SERVICE_EXTENSION_ABILITY);
         }
@@ -6532,6 +6537,32 @@ void PrintServiceAbility::RegisterSettingDataObserver()
 bool PrintServiceAbility::IsPcModeSupported()
 {
     return system::GetParameter(PARAMETER_SUPPORT_WINDOW_PCMODE_SWITCH, "false") == "true";
+}
+
+bool PrintServiceAbility::IsPadMode(int32_t userId)
+{
+    if (userId == INVALID_USER_ID || !IsPcModeSupported()) {
+        return false;
+    }
+    int32_t currentUserId = GetCurrentUserId();
+    if (userId != currentUserId) {
+        PRINT_HILOGI("IsPadMode: user-%{public}d is not current user-%{public}d", userId, currentUserId);
+        return false;
+    }
+    PcModeState state = pcModeState_.load();
+    if (state == PcModeState::UNKNOWN) {
+        PRINT_HILOGI("PcModeState is unknown, query current user pcmode");
+        std::string value = PrintSettingDataHelper::GetInstance().Query(WINDOW_PCMODE_SWITCH_STATUS,
+            currentUserId, false);
+        if (value.empty()) {
+            return false;
+        }
+        state = value == "false" ? PcModeState::PAD : PcModeState::PC;
+        pcModeState_.store(state);
+    }
+    bool isPadMode = state == PcModeState::PAD;
+    PRINT_HILOGI("IsPadMode: %{public}s", isPadMode ? "true" : "false");
+    return isPadMode;
 }
 
 void PrintServiceAbility::MonitorModeChange()

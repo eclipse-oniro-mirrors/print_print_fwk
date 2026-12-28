@@ -385,6 +385,7 @@ private:
     void StopDiscoveryInternal();
     void RegisterSettingDataObserver();
     bool IsPcModeSupported();
+    bool IsPadMode(int32_t userId);
     void UpdatePpdForPreinstalledDriverPrinter();
     bool IsPreinstalledDriverPrinter(const std::string &printerName);
     void StartDiscoverPrinter();
@@ -504,8 +505,11 @@ private:
     std::recursive_mutex discoveryMutex_;
     bool discoveryCallerMonitorThread = false;
 
+    enum class PcModeState { UNKNOWN, PC, PAD };
+
     std::atomic<bool> isMonitoring_{false};
     std::atomic<bool> isSmbHostDiscovering_{false};
+    std::atomic<PcModeState> pcModeState_{PcModeState::UNKNOWN};
 
 #ifdef ENTERPRISE_ENABLE
 private:
