@@ -1139,6 +1139,7 @@ JobParameters *PrintCupsClient::GetNextJob()
 
 void PrintCupsClient::StartNextJob()
 {
+    PRINT_HILOGI("PrintCupsClient StartNextJob start");
     auto nextJob = GetNextJob();
     if (nextJob == nullptr) {
         PRINT_HILOGW("nextJob is nullptr");

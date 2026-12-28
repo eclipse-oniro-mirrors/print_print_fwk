@@ -605,6 +605,7 @@ int32_t PrintServiceAbility::StartService()
 int32_t PrintServiceAbility::StartPrint(
     const std::vector<std::string> &fileList, const std::vector<uint32_t> &fdList, std::string &taskId)
 {
+    PRINT_HILOGI("PrintServiceAbility StartPrint start");
     return CallSpooler(fileList, fdList, taskId);
 }
 
