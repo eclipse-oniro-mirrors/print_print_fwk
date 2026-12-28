@@ -145,7 +145,7 @@ ErrCode SaneServerManager::SaneInit(int32_t &status)
     int32_t scanVersion = 0;
     SANE_Status saneStatus = SafeSANEAPI::GetInstance().SaneInit(&scanVersion, nullptr);
     status = static_cast<int32_t>(saneStatus);
-    SCAN_HILOGI("sane_init end, status = [%{public}d], version = [%{public}d]", status, scanVersion);
+    SCAN_HILOGI("sane_init successfully, version [%{public}d]", scanVersion);
     return ERR_OK;
 }
 
@@ -178,7 +178,7 @@ ErrCode SaneServerManager::SaneOpen(const std::string &scannerId, int32_t &statu
     saneStatus = SafeSANEAPI::GetInstance().SaneOpen(scannerId.c_str(), &handle);
     if (saneStatus != ::SANE_STATUS_GOOD) {
         status = static_cast<int32_t>(saneStatus);
-        SCAN_HILOGE("sane_open error, ret = [%{public}d], scannerId = [%{public}s]", status, scannerId.c_str());
+        SCAN_HILOGE("sane_open error, ret = [%{public}d]", status);
         return ERR_OK;
     }
     if (handle == nullptr) {

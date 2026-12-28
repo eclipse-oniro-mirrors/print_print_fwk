@@ -90,8 +90,7 @@ bool CurlHttpClient::PerformHttpRequest(const std::string& url, std::string& res
 
     CURLcode curlResult = curl_easy_perform(curlHandle);
     if (curlResult != CURLE_OK) {
-        SCAN_HILOGE("HTTP request failed: %{public}s, url: %{public}s",
-            curl_easy_strerror(curlResult), url.c_str());
+        SCAN_HILOGE("HTTP request failed: %{public}s", curl_easy_strerror(curlResult));
         curl_easy_cleanup(curlHandle);
         return false;
     }
@@ -101,8 +100,7 @@ bool CurlHttpClient::PerformHttpRequest(const std::string& url, std::string& res
     curl_easy_cleanup(curlHandle);
 
     if (httpStatusCode != HTTP_STATUS_OK) {
-        SCAN_HILOGE("HTTP request failed with status code: %{public}ld, url: %{public}s",
-            httpStatusCode, url.c_str());
+        SCAN_HILOGE("HTTP request failed with status code: %{public}ld", httpStatusCode);
         return false;
     }
     return true;
