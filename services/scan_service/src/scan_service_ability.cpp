@@ -672,7 +672,7 @@ int32_t ScanServiceAbility::CloseScanner(const std::string scannerId)
     SaneStatus status = SaneManagerClient::GetInstance().SaneClose(scannerId);
     if (status != SANE_STATUS_GOOD) {
         SCAN_HILOGE("SaneClose failed, status: [%{public}u]", status);
-        return HandleSaneStatus(scannerId, status);
+        return ScanServiceUtils::ConvertErro(status);
     }
     openedScanner_.reset();
     colorModeSettings_.erase(scannerId);
@@ -929,7 +929,7 @@ int32_t ScanServiceAbility::CancelScan(const std::string scannerId)
     SaneStatus saneStatus = SaneManagerClient::GetInstance().SaneCancel(scannerId);
     if (saneStatus != SANE_STATUS_GOOD) {
         SCAN_HILOGE("SaneCancel failed, status: [%{public}u]", saneStatus);
-        return HandleSaneStatus(scannerId, saneStatus);
+        return ScanServiceUtils::ConvertErro(saneStatus);
     }
     if (scannerState_.load() == SCANNER_SCANING) {
         SCAN_HILOGW("ScannerState change to SCANNER_CANCELING");
@@ -1758,9 +1758,7 @@ void ScanServiceAbility::StartScanTask(ScanTask &scanTask)
     std::lock_guard<std::recursive_mutex> autoLock(lock_);
     SaneManagerClient::GetInstance().SaneCancel(scanTask.GetScannerId());
     SaneManagerClient::GetInstance().SaneClose(scanTask.GetScannerId());
-    // Re-open for the next job; a 100 here still raises the dialog.
-    HandleSaneStatus(scanTask.GetScannerId(),
-        SaneManagerClient::GetInstance().SaneOpen(scanTask.GetScannerId()));
+    SaneManagerClient::GetInstance().SaneOpen(scanTask.GetScannerId());
     colorModeSettings_.erase(scanTask.GetScannerId());
     if (scannerState_.load() == SCANNER_CANCELING) {
         scanPictureData_.CleanScanQueue();
