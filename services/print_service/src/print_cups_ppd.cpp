@@ -90,7 +90,7 @@ bool ValidateVendorAbilityBundle(const std::string &abilityName, const std::stri
     }
 
     if (abilityBundle != ppdBundle) {
-        PRINT_HILOGW("Bundle mismatch: ability=%{public}s, ppd=%{public}s",
+        PRINT_HILOGW("Bundle mismatch: ability = %{public}s, ppd = %{public}s",
             abilityBundle.c_str(), ppdBundle.c_str());
         return false;
     }

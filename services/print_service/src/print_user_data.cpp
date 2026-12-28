@@ -1199,7 +1199,7 @@ bool PrintUserData::SavePrinterUserPreferences(const std::string &printerId,
     std::string basePath = PRINTER_SERVICE_FILE_PATH;
     std::string userIdDir = basePath + "/" + std::to_string(userId_);
     if (access(userIdDir.c_str(), F_OK) != 0 && mkdir(userIdDir.c_str(), S_IRWXU | S_IRWXG) != 0 && errno != EEXIST) {
-        PRINT_HILOGE("Failed to create userId directory, errno=%{public}d", errno);
+        PRINT_HILOGE("Failed to create userId directory, errno = %{public}d", errno);
         return false;
     }
     std::string dirPath = userIdDir + "/printer_user_prefs";
