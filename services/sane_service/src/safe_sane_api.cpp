@@ -114,7 +114,7 @@ void SafeSANEAPI::AddHandleMutex(SANE_Handle handle)
     }
     std::lock_guard<std::mutex> lock(handleMutexesLock_);
     handleMutexes_[handle] = std::make_shared<std::mutex>();
-    SCAN_HILOGI("AddHandleMutex: handle added");
+    SCAN_HILOGI("AddHandleMutex: handle added, total = %{public}zu", handleMutexes_.size());
 }
 
 std::shared_ptr<std::mutex> SafeSANEAPI::RemoveHandleMutex(SANE_Handle handle)
@@ -131,7 +131,7 @@ std::shared_ptr<std::mutex> SafeSANEAPI::RemoveHandleMutex(SANE_Handle handle)
     }
     auto mutexPtr = it->second;
     handleMutexes_.erase(it);
-    SCAN_HILOGI("RemoveHandleMutex: handle removed");
+    SCAN_HILOGI("RemoveHandleMutex: handle removed, remain = %{public}zu", handleMutexes_.size());
     return mutexPtr;
 }
 

@@ -134,7 +134,7 @@ bool CallerAppMonitor::IsAppAlive(std::shared_ptr<CallerAppInfo> info)
     }
     AppExecFwk::AppMgrClient appMgrClient;
     AppExecFwk::RunningProcessInfo runningInfo;
-    SCAN_HILOGI("Check app alive: bundleName=%{private}s, pid=%{public}d", info->bundleName_.c_str(), info->pid_);
+    SCAN_HILOGI("Check app alive: bundleName = %{private}s, pid = %{public}d", info->bundleName_.c_str(), info->pid_);
     int32_t ret = appMgrClient.GetRunningProcessInfoByPid(info->pid_, runningInfo);
     if (ret != E_SCAN_NONE) {
         SCAN_HILOGW("GetRunningProcessInfoByPid fail, ret = %{public}d", ret);

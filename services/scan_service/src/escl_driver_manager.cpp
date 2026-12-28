@@ -216,6 +216,8 @@ bool EsclDriverManager::IsAdfMode(const std::string& scannerId)
             SaneOptionDescriptor saneDesc;
             status = SaneManagerClient::GetInstance().SaneGetOptionDescriptor(scannerId, optionIndex, saneDesc);
             if (status != SANE_STATUS_GOOD) {
+                SCAN_HILOGE("IsAdfMode SaneGetOptionDescriptor failed, status: [%{public}d], optionIndex: %{public}d,"
+                    " scannerId: %{public}s", status, optionIndex, scannerId.c_str());
                 continue;
             }
             if (saneDesc.optionTitle_ != "Scan source") {
