@@ -571,6 +571,7 @@ int32_t ScanServiceAbility::GetScannerList()
 // Called with lock_ held.
 int32_t ScanServiceAbility::DoOpenScanner(const std::string &scannerId)
 {
+    SCAN_HILOGI("ScanServiceAbility DoOpenScanner start");
     SaneStatus status = SaneManagerClient::GetInstance().SaneOpen(scannerId);
     if (status == SANE_STATUS_TLS_CERT_CHANGED) {
         // 100 is deterministic; return immediately and raise the dialog async.
