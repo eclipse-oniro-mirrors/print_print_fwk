@@ -402,11 +402,13 @@ void DeviceCb(const char *deviceClass, const char *deviceId, const char *deviceI
         PRINT_HILOGW("null params");
         return;
     }
+    std::string printerUri(deviceUri);
+    std::string printerMake(deviceMakeAndModel);
+    PRINT_HILOGI("DeviceCb enter, class: %{public}s, uri: %{public}s, make: %{public}s",
+        deviceClass, PrintUtils::AnonymizePrinterUri(printerUri).c_str(), printerMake.c_str());
     PRINT_HILOGD("Device: uri = %{private}s\n", deviceUri);
     PRINT_HILOGD("class = %{private}s\n", deviceClass);
     PRINT_HILOGD("make-and-model = %{private}s\n", deviceMakeAndModel);
-    std::string printerUri(deviceUri);
-    std::string printerMake(deviceMakeAndModel);
     if (printerUri.length() > SERIAL_LENGTH) {
         std::string id(deviceInfo);
         std::string serial = GetUsbPrinterSerial(printerUri);
