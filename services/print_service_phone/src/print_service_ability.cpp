@@ -810,9 +810,7 @@ int32_t PrintServiceAbility::StartDiscoverPrinter(const std::vector<std::string>
     }
 #endif
     vendorManager.StartDiscovery();
-    int32_t ret = StartExtensionDiscovery(extensionIds);
-    PRINT_HILOGI("StartDiscoverPrinter extensionRet: %{public}d", ret);
-    return ret;
+    return StartExtensionDiscovery(extensionIds);
 }
 
 bool PrintServiceAbility::DelayStartDiscovery(const std::string &extensionId)
