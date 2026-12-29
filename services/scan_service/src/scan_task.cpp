@@ -88,7 +88,7 @@ bool ScanTask::CreateAndOpenScanFile(std::string& filePath, ImageFormat imgFmt, 
 
     uint32_t ret = imgPacker->StartPacking(outputPath, imgPackOpt);
     if (ret != Media::SUCCESS) {
-        SCAN_HILOGE("Imagepacker start packing failed! err=%{public}u path=%{private}s", ret, outputPath.c_str());
+        SCAN_HILOGE("Imagepacker start packing failed! err = %{public}u path = %{private}s", ret, outputPath.c_str());
         return false;
     }
 

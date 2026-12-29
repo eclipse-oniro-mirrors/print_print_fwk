@@ -198,7 +198,7 @@ int32_t ImageExporter::PackTiffImage(const std::string& tiffPath,
 
     uint32_t ret = tiffPacker->StartPacking(tiffPath, tiffOpt);
     if (ret != Media::SUCCESS) {
-        SCAN_HILOGE("TIFF StartPacking failed: err=%{public}u", ret);
+        SCAN_HILOGE("TIFF StartPacking failed: err = %{public}u", ret);
         return E_SCAN_SERVER_FAILURE;
     }
 
