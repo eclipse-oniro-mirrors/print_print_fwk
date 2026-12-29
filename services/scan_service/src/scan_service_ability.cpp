@@ -1847,14 +1847,17 @@ int32_t ScanServiceAbility::DoScanTask(ScanTask &scanTask)
     int32_t scanStatus = E_SCAN_NONE;
     ScanParameters parm;
     do {
+        SCAN_HILOGI("start DoScanTask");
         if (!isFirstFrame) {
             scanStatus = StartScanOnceInternal(scanTask.GetScannerId());
             if (scanStatus != E_SCAN_NONE) {
+                SCAN_HILOGW("restart scanner fail, status: %{public}d", scanStatus);
                 break;
             }
         }
         scanStatus = GetScanParametersInternal(scanTask.GetScannerId(), parm);
         if (scanStatus != E_SCAN_NONE) {
+            SCAN_HILOGE("DoScanTask GetScanParameters fail, status: %{public}d", scanStatus);
             break;
         }
         if (isFirstFrame) {
