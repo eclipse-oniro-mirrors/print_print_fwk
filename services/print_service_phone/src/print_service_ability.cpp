@@ -775,7 +775,7 @@ int32_t PrintServiceAbility::StartDiscoverPrinter(const std::vector<std::string>
     }
     ManualStart();
 
-    PRINT_HILOGI("StartDiscoverPrinter start, extensionCount: %{public}zu", extensionIds.size());
+    PRINT_HILOGI("StartDiscoverPrinter start.");
 
     int32_t callerPid = IPCSkeleton::GetCallingPid();
     std::string bundleName = DelayedSingleton<PrintBMSHelper>::GetInstance()->QueryCallerBundleName();
@@ -2264,12 +2264,7 @@ int32_t PrintServiceAbility::UpdatePrintJobState(const std::string &jobId, uint3
 
     std::lock_guard<std::recursive_mutex> lock(apiMutex_);
 
-    int32_t ret = CheckAndSendQueuePrintJob(jobId, state, subState);
-    if (ret != E_PRINT_NONE) {
-        PRINT_HILOGW("[Job Id: %{public}s] UpdatePrintJobState failed, ret: %{public}d, state: %{public}u, "
-            "subState: %{public}u", jobId.c_str(), ret, state, subState);
-    }
-    return ret;
+    return CheckAndSendQueuePrintJob(jobId, state, subState);
 }
 
 int32_t PrintServiceAbility::AdapterGetFileCallBack(const std::string &jobId, uint32_t state, uint32_t subState)
