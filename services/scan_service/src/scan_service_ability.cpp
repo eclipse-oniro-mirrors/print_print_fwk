@@ -1842,14 +1842,11 @@ void ScanServiceAbility::GeneratePictureSingle(ScanTask &scanTask)
 
 int32_t ScanServiceAbility::DoScanTask(ScanTask &scanTask)
 {
-    SCAN_HILOGI("DoScanTask start, scannerId: %{private}s, batchMode: %{public}d",
-        scanTask.GetScannerId().c_str(), scanTask.GetBatchMode());
     bool isFirstFrame = true;
-    uint32_t frameCount = 0;
     int32_t scanStatus = E_SCAN_NONE;
     ScanParameters parm;
     do {
-        SCAN_HILOGD("DoScanTask next frame, isFirstFrame: %{public}d", isFirstFrame);
+        SCAN_HILOGI("start DoScanTask");
         if (!isFirstFrame) {
             scanStatus = StartScanOnceInternal(scanTask.GetScannerId());
             if (scanStatus != E_SCAN_NONE) {
@@ -1862,8 +1859,6 @@ int32_t ScanServiceAbility::DoScanTask(ScanTask &scanTask)
             SCAN_HILOGE("DoScanTask GetScanParameters fail, status: %{public}d", scanStatus);
             break;
         }
-        SCAN_HILOGI("DoScanTask parameters, format: %{public}d, bytesPerLine: %{public}d, lines: %{public}d",
-            static_cast<int32_t>(parm.GetFormat()), parm.GetBytesPerLine(), parm.GetLines());
         if (isFirstFrame) {
             int32_t dpi = 0;
             scanStatus = GetScannerImageDpi(scanTask.GetScannerId(), dpi);
@@ -1877,7 +1872,6 @@ int32_t ScanServiceAbility::DoScanTask(ScanTask &scanTask)
             }
         }
         GetPicFrame(scanTask, scanStatus, parm);
-        ++frameCount;
         if (scanStatus != E_SCAN_EOF) {
             SCAN_HILOGE("get scanframe fail, status: %{public}d", scanStatus);
             break;
@@ -1885,8 +1879,6 @@ int32_t ScanServiceAbility::DoScanTask(ScanTask &scanTask)
         isFirstFrame = false;
     } while (!(parm.GetLastFrame()));
     CleanUpAfterScan(scanTask, scanStatus);
-    SCAN_HILOGI("DoScanTask end, scannerId: %{private}s, frameCount: %{public}u, status: %{public}d",
-        scanTask.GetScannerId().c_str(), frameCount, scanStatus);
     return scanStatus;
 }
 
