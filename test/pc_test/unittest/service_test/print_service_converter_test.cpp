@@ -588,19 +588,18 @@ HWTEST_F(PrintServiceConverterTest, GetUtf8CharCount_ThreeByteChars_ReturnsCharC
     EXPECT_EQ(GetUtf8CharCount(s2), 3u);
 }
 
-HWTEST_F(PrintServiceConverterTest, GetUtf8CharCount_MixedAndInvalid_ReturnsCharCount, TestSize.Level1)
+HWTEST_F(PrintServiceConverterTest, GetUtf8CharCount_MixedAndInvalid_HandlesInvalid, TestSize.Level1)
 {
     // Mixed ASCII + 3-byte: "a中b" = 1 + 3 + 1 = 5 bytes, 3 chars
     // Use separate string literals to avoid "\xadb" being parsed as a single hex escape
     std::string s = "a\xe4\xb8\xad" "b";
     EXPECT_EQ(GetUtf8CharCount(s), 3u);
-    // Invalid leading byte path (B5: else branch, i += 1, count++)
-    // 0xFF is not a valid UTF-8 leading byte
+    // Invalid UTF-8 (0xFF is not a valid leading byte) returns nullopt
     std::string s2 = "\xff";
-    EXPECT_EQ(GetUtf8CharCount(s2), 1u);
-    // Invalid byte surrounded by ASCII: B1 + B5 + B1 = 3 chars, 3 bytes
+    EXPECT_FALSE(GetUtf8CharCount(s2).has_value());
+    // Invalid byte surrounded by ASCII also returns nullopt!
     std::string s3 = "a\xff" "b";
-    EXPECT_EQ(GetUtf8CharCount(s3), 3u);
+    EXPECT_FALSE(GetUtf8CharCount(s3).has_value());
 }
 
 }  // namespace Print

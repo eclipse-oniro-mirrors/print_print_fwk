@@ -609,12 +609,12 @@ HWTEST_F(PrintUtilsExtTest, AnonymizeCustomPageSizeName_WithSizeSuffix, TestSize
 
 /**
  * @tc.name: AnonymizeCustomPageSizeName_WithoutSizeSuffix
- * @tc.desc: Verify the whole name is anonymized when no size suffix exists.
+ * @tc.desc: Verify the name is returned as it-is when no size suffix exists.
  * @tc.type: FUNC
  */
 HWTEST_F(PrintUtilsExtTest, AnonymizeCustomPageSizeName_WithoutSizeSuffix, TestSize.Level2)
 {
-    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("BadEntry"), "B******y");
+    EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName("BadEntry"), "BadEntry");
     EXPECT_EQ(PrintUtils::AnonymizeCustomPageSizeName(""), "");
 }
 

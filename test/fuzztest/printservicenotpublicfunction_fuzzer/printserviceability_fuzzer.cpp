@@ -17,6 +17,7 @@
 #include "printserviceability_fuzzer.h"
 #include "fuzzer/FuzzedDataProvider.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "printer_capability.h"
 #include "printer_preferences.h"
 #include "print_log.h"

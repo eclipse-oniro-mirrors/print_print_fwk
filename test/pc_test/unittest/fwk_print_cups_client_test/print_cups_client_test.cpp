@@ -19,6 +19,7 @@
 #include "print_cups_client.h"
 #undef private
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "print_log.h"
 #include "fstream"
 #include "print_json_util.h"

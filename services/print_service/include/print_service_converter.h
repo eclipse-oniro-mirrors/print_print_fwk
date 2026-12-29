@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <optional>
 #include <json/json.h>
 #include <climits>
 #include "print_page_size.h"
@@ -87,7 +88,7 @@ bool ConvertStrToDouble(const std::string &str, double &value);
 bool ConvertCustomPageSizeFromWidthAndLength(const double widthValue, const double lengthValue,
     const std::string &unit, PrintPageSize &dst);
 std::string GetQulityString(int code);
-uint32_t GetUtf8CharCount(const std::string &s);
+std::optional<uint32_t> GetUtf8CharCount(const std::string &s);
 }  // namespace Print
 }  // namespace OHOS
 #endif  // PRINT_SERVICE_CONVERTER_H

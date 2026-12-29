@@ -18,6 +18,7 @@
 #include "print_json_util.h"
 #include "print_util.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include <cstring>
 #include "securec.h"
 

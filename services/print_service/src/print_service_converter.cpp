@@ -16,11 +16,14 @@
 #include "print_service_converter.h"
 #include "print_log.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
+#include "utf8_sanitize.h"
 #include <sstream>
 #include <cstdlib>  // for std::strtod
 #include <cerrno>   // for errno
 #include <cmath>   // for std::isfinite
 #include <cstdint> // for UINT32_MAX
+#include <optional>
 
 namespace OHOS {
 namespace Print {
@@ -337,8 +340,11 @@ bool ConvertJsonToPageSizeList(const Json::Value &list, std::vector<PrintPageSiz
     return true;
 }
 
-uint32_t GetUtf8CharCount(const std::string &s)
+std::optional<uint32_t> GetUtf8CharCount(const std::string &s)
 {
+    if (!Utf8IsValid(s)) {
+        return std::nullopt;
+    }
     constexpr unsigned char UTF8_ASCII_MASK = 0x80;
     constexpr unsigned char UTF8_TWO_BYTE_MASK = 0xE0;
     constexpr unsigned char UTF8_TWO_BYTE_TAG = 0xC0;

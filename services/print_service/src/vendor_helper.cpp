@@ -22,6 +22,7 @@
 #include "print_json_util.h"
 #include "print_cups_client.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 
 namespace {
 constexpr uint32_t MAX_RESOLUTION_COUNT = 64;

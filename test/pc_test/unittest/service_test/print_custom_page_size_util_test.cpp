@@ -18,6 +18,7 @@
 #include <vector>
 #include "print_custom_page_size_util.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "print_json_util.h"
 #include "print_page_size.h"
 

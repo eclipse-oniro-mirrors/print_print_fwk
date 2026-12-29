@@ -52,6 +52,7 @@
 #endif
 #include "print_log.h"
 #include "print_constant.h"
+#include "print_custom_page_size_constants.h"
 #include "print_utils.h"
 #include "print_service_converter.h"
 #include "hisys_event_util.h"
