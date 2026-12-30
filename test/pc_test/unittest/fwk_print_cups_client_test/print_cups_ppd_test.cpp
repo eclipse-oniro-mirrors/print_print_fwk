@@ -1966,6 +1966,133 @@ HWTEST_F(PrintCupsPpdTest, NormalizePpdLanguage_PunctuationAndGuards, TestSize.L
     EXPECT_FALSE(NormalizePpdLanguage("abcd", out));     // 4-letter first segment invalid
 }
 
+// ===== ConvertOptionAndChoiceNameToPpd: Custom.WxHmm 映射到 PageSize 的 Custom choice =====
+namespace {
+// PageSize 含 Custom choice（驱动支持自定义尺寸）的最小 PPD
+std::string BuildPpdContentWithCustomPageSizeChoice()
+{
+    return "*PPD-Adobe: \"4.3\"\n"
+        "*FileVersion: \"1.0\"\n"
+        "*LanguageEncoding: ISOLatin1\n"
+        "*LanguageLevel: \"2\"\n"
+        "*Manufacturer: \"Test\"\n"
+        "*ModelName: \"Test Printer\"\n"
+        "*NickName: \"Test Printer\"\n"
+        "*ColorDevice: True\n"
+        "*DefaultColor: Color\n"
+        "*OpenUI PageSize: PickOne\n"
+        "*OrderDependency: 10 AnySetup PageSize\n"
+        "*DefaultPageSize: A4\n"
+        "*PageSize A4/A4: \"<</PageSize[595 842]/ImagingBBox null>>setpagedevice\"\n"
+        "*PageSize Custom/Custom: True\n"
+        "*CloseUI: PageSize\n"
+        "*HWMargins: \"11.905511811024 11.905511811024 11.905511811024 11.905511811024\"\n"
+        "*ParamCustomPageSize Width: 1 points 216 612.283464566929\n"
+        "*ParamCustomPageSize Height: 2 points 394.015748031496 1700.787401574803\n"
+        "*ParamCustomPageSize WidthOffset: 3 points 0 0\n"
+        "*ParamCustomPageSize HeightOffset: 4 points 0 0\n"
+        "*ParamCustomPageSize Orientation: 5 int 0 3\n"
+        "*CustomPageSize True: \"pop pop pop <</PageSize[5 -2 roll]/ImagingBBox null>>setpagedevice\"\n";
+}
+}  // namespace
+
+/**
+ * 场景: 类型为 defaultPageSizeId、取值为 Custom.210x297mm，PPD 的 PageSize 含 Custom choice
+ * 预期: 选项名解析为 PageSize，choice 映射为 Custom 并返回 true
+ */
+HWTEST_F(PrintCupsPpdTest, ConvertOptionAndChoiceNameToPpd_CustomPageSizeName_MapsToCustomChoice, TestSize.Level1)
+{
+    std::string ppdPath = CreateTempPpdFile(BuildPpdContentWithCustomPageSizeChoice());
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+    ppdMarkDefaults(ppd);
+
+    std::string optName;
+    std::string choiceName;
+    bool ret = ConvertOptionAndChoiceNameToPpd(ppd, PRINT_PARAM_TYPE_PAGE_SIZE,
+        "Custom.210x297mm", optName, choiceName);
+    EXPECT_TRUE(ret);
+    EXPECT_EQ(optName, "PageSize");
+    EXPECT_EQ(choiceName, "Custom");
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
+/**
+ * 场景: 以 Custom.210x297mm 标记 defaultPageSizeId，PPD 的 PageSize 含 Custom choice
+ * 预期: PPD 中 PageSize 的 Custom choice 被标记，默认的 A4 不再处于选中状态
+ */
+HWTEST_F(PrintCupsPpdTest, MarkPpdOption_CustomPageSizeName_MarksCustomChoice, TestSize.Level1)
+{
+    std::string ppdPath = CreateTempPpdFile(BuildPpdContentWithCustomPageSizeChoice());
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+    ppdMarkDefaults(ppd);
+    ASSERT_TRUE(ppdIsMarked(ppd, "PageSize", "A4"));
+
+    // ppdMarkOption 返回标记后的冲突数；该 PPD 只有 PageSize 一个选项，无冲突
+    EXPECT_EQ(MarkPpdOption(ppd, PRINT_PARAM_TYPE_PAGE_SIZE, "Custom.210x297mm"), 0);
+    EXPECT_TRUE(ppdIsMarked(ppd, "PageSize", "Custom"));
+    EXPECT_FALSE(ppdIsMarked(ppd, "PageSize", "A4"));
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
+/**
+ * 场景: 类型为 defaultPageSizeId、取值为 Custom.210x297mm，PPD 的 PageSize 不含 Custom choice
+ * 预期: 不做 Custom 映射，返回 false，选项名仍为 PageSize，choice 保持传入值
+ */
+HWTEST_F(PrintCupsPpdTest, ConvertOptionAndChoiceNameToPpd_CustomPageSizeName_NoCustomChoice_ReturnsFalse,
+    TestSize.Level1)
+{
+    std::string ppdPath = CreatePpdWithAllOptions();
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+    ppdMarkDefaults(ppd);
+
+    std::string optName;
+    std::string choiceName;
+    bool ret = ConvertOptionAndChoiceNameToPpd(ppd, PRINT_PARAM_TYPE_PAGE_SIZE,
+        "Custom.210x297mm", optName, choiceName);
+    EXPECT_FALSE(ret);
+    EXPECT_EQ(optName, "PageSize");
+    EXPECT_EQ(choiceName, "Custom.210x297mm");
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
+/**
+ * 场景: 类型不是 defaultPageSizeId（打印质量），取值带 Custom. 前缀，PPD 的 PageSize 含 Custom choice
+ * 预期: Custom 映射仅对 defaultPageSizeId 生效，返回 false 且 choice 保持传入值
+ */
+HWTEST_F(PrintCupsPpdTest, ConvertOptionAndChoiceNameToPpd_CustomPrefixOnOtherType_NotMapped, TestSize.Level1)
+{
+    std::string content = BuildPpdContentWithCustomPageSizeChoice() +
+        "*OpenUI cupsPrintQuality: PickOne\n"
+        "*OrderDependency: 30 AnySetup cupsPrintQuality\n"
+        "*DefaultcupsPrintQuality: Normal\n"
+        "*cupsPrintQuality Normal/Normal: \"<<cupsPrintQuality 4>>setpagedevice\"\n"
+        "*CloseUI: cupsPrintQuality\n";
+    std::string ppdPath = CreateTempPpdFile(content);
+    ppd_file_t *ppd = ppdOpenFile(ppdPath.c_str());
+    ASSERT_NE(ppd, nullptr);
+    ppdMarkDefaults(ppd);
+
+    std::string optName;
+    std::string choiceName;
+    bool ret = ConvertOptionAndChoiceNameToPpd(ppd, PRINT_PARAM_TYPE_QUALITY,
+        "Custom.210x297mm", optName, choiceName);
+    EXPECT_FALSE(ret);
+    EXPECT_EQ(optName, "cupsPrintQuality");
+    EXPECT_EQ(choiceName, "Custom.210x297mm");
+
+    ppdClose(ppd);
+    RemoveTempFile(ppdPath);
+}
+
 }  // namespace Print
 
 }  // namespace OHOS

@@ -1079,7 +1079,10 @@ HWTEST_F(PrintServiceAbilityTest,
 // 场景：userPrefs 落盘含 defaultCustomPageSizeId = "custom:..."（且含至少一条 customPageSizes），
 //       打印机级偏好 defaultPageSizeId 为 "ISO_A4"，printerInfo.preferences.option 非空可解析
 // 预期：GetPrinterPreference 返回的 printerPreference.GetDefaultPageSizeId() 被注入为用户级 custom id
-//       （非 ISO_A4），且 option JSON 中注入 customPageSizeList[0].id == custom id
+//       （非 ISO_A4）；返回的 option 不再注入 customPageSizeList（isMember 为 false），
+//       打印机级 option 原有内容（customPageSizeRange）保持不变。
+// 行为依据：GetPrinterPreference 已不再调用 PrintCustomPageSizeUtil::UpdateOptionWithCustomPageSizes，
+//       PrinterPreferences.option 不再携带 customPageSizeList；defaultPageSizeId 的注入逻辑未改。
 HWTEST_F(PrintServiceAbilityTest,
     GetPrinterPreference_UserPrefsHasDefaultCustomPageSizeId_InjectsUserCustomId, TestSize.Level1)
 {
@@ -1127,13 +1130,13 @@ HWTEST_F(PrintServiceAbilityTest,
     EXPECT_EQ(ret, E_PRINT_NONE);
     EXPECT_EQ(result.GetDefaultPageSizeId(), customId);
 
-    // 定价 option JSON 注入 customPageSizeList（键值为 "customPageSizeList"，非变量名）
+    // 行为依据：UpdateOptionWithCustomPageSizes 调用已移除，option 不再注入 customPageSizeList，
+    // 打印机级 option 原有内容原样保留
     Json::Value resultOptionJson;
     EXPECT_TRUE(PrintJsonUtil::Parse(result.GetOption(), resultOptionJson));
-    EXPECT_TRUE(resultOptionJson.isMember("customPageSizeList"));
-    EXPECT_TRUE(resultOptionJson["customPageSizeList"].isArray());
-    ASSERT_GT(resultOptionJson["customPageSizeList"].size(), 0u);
-    EXPECT_EQ(resultOptionJson["customPageSizeList"][0]["id"].asString(), customId);
+    EXPECT_FALSE(resultOptionJson.isMember("customPageSizeList"));
+    EXPECT_TRUE(resultOptionJson.isMember("customPageSizeRange"));
+    EXPECT_EQ(resultOptionJson["customPageSizeRange"][CUSTOM_PAGE_SIZE_MIN_HEIGHT].asInt(), 5472);
 
     PrintDataRepository::GetInstance().DeleteAddedPrinter(printerId, printerName);
 }
@@ -1181,10 +1184,12 @@ HWTEST_F(PrintServiceAbilityTest,
 }
 
 // 场景：打印机级偏好 option 为空（hasValidOption=false），userPrefs 含 customPageSizes
-// 预期：GetPrinterPreference 仍注入 option JSON，且 customPageSizeList[0].id == custom id，
+// 预期：GetPrinterPreference 不再写回 option，返回的 option 保持为空（因此不含 customPageSizeList），
 //       defaultPageSizeId 保持打印机级 ISO_A4
+// 行为依据：UpdateOptionWithCustomPageSizes 调用已移除，GetPrinterPreference 内不再调用 SetOption，
+//       打印机级 option 为空时不再因“有自定义纸张列表”而被写入
 HWTEST_F(PrintServiceAbilityTest,
-    GetPrinterPreference_EmptyPrinterOption_InjectsCustomPageSizeList, TestSize.Level1)
+    GetPrinterPreference_EmptyPrinterOption_OptionStaysEmpty, TestSize.Level1)
 {
     OHOS::uid_ = 100 * 200000;
 
@@ -1221,13 +1226,9 @@ HWTEST_F(PrintServiceAbilityTest,
     EXPECT_EQ(ret, E_PRINT_NONE);
     EXPECT_EQ(result.GetDefaultPageSizeId(), "ISO_A4");
 
-    // option 原本为空，但 customPageSizeList 仍应被注入
-    Json::Value resultOptionJson;
-    EXPECT_TRUE(PrintJsonUtil::Parse(result.GetOption(), resultOptionJson));
-    EXPECT_TRUE(resultOptionJson.isMember("customPageSizeList"));
-    EXPECT_TRUE(resultOptionJson["customPageSizeList"].isArray());
-    ASSERT_GT(resultOptionJson["customPageSizeList"].size(), 0u);
-    EXPECT_EQ(resultOptionJson["customPageSizeList"][0]["id"].asString(), customId);
+    // 行为依据：UpdateOptionWithCustomPageSizes 调用已移除，即使 userPrefs 含 customPageSizes，
+    // option 也不会被写入，返回值为空串
+    EXPECT_TRUE(result.GetOption().empty());
 
     PrintDataRepository::GetInstance().DeleteAddedPrinter(printerId, printerName);
 }
