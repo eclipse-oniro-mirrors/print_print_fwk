@@ -1359,6 +1359,12 @@ bool ConvertOptionAndChoiceNameToPpd(ppd_file_t *ppd, const std::string &type, c
     if (FindChoiceInPpdOption(ppdOption, val, choiceName)) {
         return true;
     }
+    // 自定义纸张以 Custom.WxHmm 传入，PPD 中对应带自定义参数的 Custom 选项
+    if (type == PRINT_PARAM_TYPE_PAGE_SIZE && val.compare(0, CUSTOM_PREFIX.size(), CUSTOM_PREFIX) == 0 &&
+        ppdFindChoice(ppdOption, CUSTOM_OPTION_CHOICE.c_str()) != nullptr) {
+        choiceName = CUSTOM_OPTION_CHOICE;
+        return true;
+    }
 
     PRINT_HILOGW("no match for type=%{public}s, val=%{public}s", type.c_str(), val.c_str());
     choiceName = val;

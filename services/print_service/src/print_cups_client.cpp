@@ -3881,8 +3881,24 @@ int32_t PrintCupsClient::CheckOptionConflicts(ppd_file_t *ppd, const StdStringMa
     return CheckPpdConflicts(ppd, changedOption->first, changedOption->second, conflictTypes);
 }
 
+// 自定义纸张名称按 "<用户命名>(<w>x<h>mm)" 存储，取括号内的尺寸转成 CUPS 使用的 Custom.<w>x<h>mm；
+// 名称不带该后缀时按宽高换算
 static std::string ConvertCustomPageSizeNameForCups(const PrintPageSize &pageSize)
 {
+    static const std::string suffix = "mm)";
+    const std::string &name = pageSize.GetName();
+    size_t openPos = name.find_last_of('(');
+    if (openPos != std::string::npos) {
+        std::string sizeName = name.substr(openPos + 1);
+        size_t xPos = sizeName.find('x');
+        if (xPos != std::string::npos && sizeName.size() > xPos + suffix.size() &&
+            sizeName.compare(sizeName.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            std::string width = sizeName.substr(0, xPos);
+            std::string height = sizeName.substr(xPos + 1, sizeName.size() - xPos - 1 - suffix.size());
+            return CUSTOM_PREFIX + width + "x" + height + "mm";
+        }
+    }
+
     std::stringstream ss;
     ss << CUSTOM_PREFIX << round(pageSize.GetWidth() / HUNDRED_OF_MILLIMETRE_TO_INCH) << "x"
        << round(pageSize.GetHeight() / HUNDRED_OF_MILLIMETRE_TO_INCH) << "mm";
@@ -3912,6 +3928,8 @@ void PrintCupsClient::BuildCupsOptionParamsByPreferences(
             if (customPageSize != nullptr) {
                 pageValue = ConvertCustomPageSizeNameForCups(*customPageSize);
             } else {
+                PRINT_HILOGW("custom page size id %{public}s not found, printer list size %{public}zu, "
+                    "skip page size", pageSizeId.c_str(), customPageSizeList.size());
                 pageValue = "";
             }
         }

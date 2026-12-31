@@ -40,7 +40,6 @@
 #include "print_bms_helper.h"
 #include "print_constant.h"
 #include "print_custom_page_size_constants.h"
-#include "print_custom_page_size_util.h"
 #include "print_data_repository.h"
 #include "print_feature_plugin_manager.h"
 #include "print_log.h"
@@ -6763,16 +6762,18 @@ void PrintServiceAbility::LoadCustomPageSizeList(const std::string &printerId,
     std::vector<PrintPageSize> &customPageSizeList)
 {
     PrinterInfo printerInfo;
-    if (!PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, printerInfo) ||
-        !printerInfo.HasOption()) {
+    if (!PrintDataRepository::GetInstance().QueryAddedPrinterInfoByPrinterId(printerId, printerInfo)) {
         return;
     }
-    Json::Value optionJson;
-    if (!PrintJsonUtil::Parse(printerInfo.GetOption(), optionJson) || !optionJson.isObject() ||
-        !PrintJsonUtil::IsMember(optionJson, CUSTOM_PAGE_SIZE_LIST_KEY)) {
+    auto userData = GetUserDataByUserId(GetCurrentUserId());
+    if (userData == nullptr) {
         return;
     }
-    ConvertJsonToPageSizeList(optionJson[CUSTOM_PAGE_SIZE_LIST_KEY], customPageSizeList);
+    std::string standardizedPrinterName = PrintUtil::StandardizePrinterName(printerInfo.GetPrinterName());
+    if (!userData->LoadCustomPageSizes(printerId, standardizedPrinterName, customPageSizeList)) {
+        return;
+    }
+    PRINT_HILOGI("custom page size list for conflict check: size=%{public}zu", customPageSizeList.size());
 }
 
 bool PrintServiceAbility::IsCustomPageSizeIdExistInUserPrefs(const std::string &pageSizeId,
@@ -6898,9 +6899,8 @@ int32_t PrintServiceAbility::GetPrinterPreference(const std::string &printerId, 
     bool hasValidOption = !option.empty() && PrintJsonUtil::Parse(option, opsJson);
     if (hasValidOption) {
         DecryptAndFillCustomOptionsToJson(userPrefs, opsJson);
+        printerPreference.SetOption(PrintJsonUtil::WriteString(opsJson));
     }
-    PrintCustomPageSizeUtil::UpdateOptionWithCustomPageSizes(userPrefs, printerPreference,
-        opsJson, hasValidOption);
     if (userPrefs.HasDefaultCustomPageSizeId()) {
         printerPreference.SetDefaultPageSizeId(userPrefs.GetDefaultCustomPageSizeId());
         PRINT_HILOGD("GetPrinterPreference inject user default custom page size: %{public}s",

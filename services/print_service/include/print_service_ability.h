@@ -155,7 +155,8 @@ public:
     bool QueryPPDInformation(const std::string &makeModel, std::string &ppdName) override;
     int32_t CheckPreferencesConflicts(const std::string &printerId, const std::string &changedType,
         const PrinterPreferences &printerPreference, std::vector<std::string> &conflictingOptions) override;
-    void LoadCustomPageSizeList(const std::string &printerId, std::vector<PrintPageSize> &customPageSizeList);
+    void LoadCustomPageSizeList(const std::string &printerId,
+        std::vector<PrintPageSize> &customPageSizeList);
     bool IsCustomPageSizeIdExistInUserPrefs(const std::string &pageSizeId, const PrinterUserPreferences &userPrefs);
     void FallbackToPrinterDefaultPageSize(const PrinterInfo &printerInfo, PrinterPreferences &printerPrefs);
     void MigrateCustomPageSizeIdToUserPrefs(const std::string &printerId, const PrinterInfo &printerInfo,

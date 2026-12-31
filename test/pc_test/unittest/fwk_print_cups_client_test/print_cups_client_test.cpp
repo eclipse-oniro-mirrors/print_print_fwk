@@ -2681,6 +2681,46 @@ HWTEST_F(PrintCupsClientTest, BuildCupsOptionParamsByPreferences_CustomPageSizeI
     EXPECT_TRUE(mapParams.find(PRINT_PARAM_TYPE_PAGE_SIZE) == mapParams.end());
 }
 
+/**
+ * 场景: 偏好 option 内的 customPageSizeList 含有当前 custom: 纸张 id，服务端自定义纸张列表为空或只含其他 id
+ * 预期: 不再回退到偏好 option 内的自定义纸张列表，参数表中不出现 defaultPageSizeId
+ */
+HWTEST_F(PrintCupsClientTest, BuildCupsOptionParamsByPreferences_CustomPageSizeIdOnlyInPreferenceOption_SkipsPageSize,
+    TestSize.Level1)
+{
+    PrintCupsClient printCupsClient;
+    PrinterPreferences preferences;
+    const std::string customId = CUSTOM_PAGE_SIZE_ID_PREFIX + "1798249120165_297";
+
+    Json::Value customPageSize;
+    customPageSize["id"] = customId;
+    customPageSize["name"] = "MyCustomForm(210x297mm)";
+    customPageSize["width"] = 8268;
+    customPageSize["height"] = 11693;
+    Json::Value optionJson;
+    optionJson["customPageSizeList"] = Json::Value(Json::arrayValue);
+    optionJson["customPageSizeList"].append(customPageSize);
+    preferences.SetOption(PrintJsonUtil::WriteString(optionJson));
+    preferences.SetDefaultPageSizeId(customId);
+
+    // 服务端自定义纸张列表为空
+    std::vector<PrintPageSize> customPageSizeList;
+    std::map<std::string, std::string> mapParams;
+    printCupsClient.BuildCupsOptionParamsByPreferences(preferences, customPageSizeList, mapParams);
+    EXPECT_TRUE(mapParams.find(PRINT_PARAM_TYPE_PAGE_SIZE) == mapParams.end());
+
+    // 服务端自定义纸张列表只含其他 id
+    PrintPageSize unrelatedItem;
+    unrelatedItem.SetId(CUSTOM_PAGE_SIZE_ID_PREFIX + "other");
+    unrelatedItem.SetName("OtherForm");
+    unrelatedItem.SetWidth(8268);
+    unrelatedItem.SetHeight(11693);
+    customPageSizeList.push_back(unrelatedItem);
+    mapParams.clear();
+    printCupsClient.BuildCupsOptionParamsByPreferences(preferences, customPageSizeList, mapParams);
+    EXPECT_TRUE(mapParams.find(PRINT_PARAM_TYPE_PAGE_SIZE) == mapParams.end());
+}
+
 HWTEST_F(PrintCupsClientTest, BuildCupsOptionParamsByPrintJob_CustomPageSizeId_UsesName, TestSize.Level1)
 {
     PrintCupsClient printCupsClient;
