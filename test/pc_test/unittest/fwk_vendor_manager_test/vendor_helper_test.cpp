@@ -122,7 +122,7 @@ static void BuildDefaultValue(Print_DefaultValue &defaultValue)
     defaultValue.otherDefaultValues = "default";
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0001, TestSize.Level1)
+HWTEST_F(VendorHelperTest, CopyString_EmptyAndNormalInput_CopiesCorrectly, TestSize.Level1)
 {
     std::string test = "test ";
     char *result = CopyString("");
@@ -137,7 +137,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0001, TestSize.Level1)
     result = nullptr;
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0002, TestSize.Level1)
+HWTEST_F(VendorHelperTest, ConvertStringToLong_InvalidAndValidInput_ReturnsExpected, TestSize.Level1)
 {
     long value = 0;
     EXPECT_FALSE(ConvertStringToLong("", value));
@@ -149,7 +149,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0002, TestSize.Level1)
     EXPECT_EQ(value, 0);
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0003, TestSize.Level1)
+HWTEST_F(VendorHelperTest, ConvertColorDuplexQuality_InvalidAndValid_ReturnsExpected, TestSize.Level1)
 {
     uint32_t value = 0;
     EXPECT_FALSE(ConvertColorMode(static_cast<Print_ColorMode>(TEST_VALUE_SMALL), value));
@@ -174,7 +174,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0003, TestSize.Level1)
     EXPECT_EQ(value, static_cast<uint32_t>(Print_Quality::PRINT_QUALITY_HIGH));
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0004, TestSize.Level1)
+HWTEST_F(VendorHelperTest, ConvertStringToPrinterState_VariousJsonStates_MappedCorrectly, TestSize.Level1)
 {
     Print_PrinterState state = PRINTER_UNAVAILABLE;
     EXPECT_TRUE(ConvertStringToPrinterState("{\"state\":\"0\"}", state));
@@ -185,7 +185,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0004, TestSize.Level1)
     EXPECT_EQ(state, PRINTER_UNAVAILABLE);
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0005, TestSize.Level1)
+HWTEST_F(VendorHelperTest, LogDiscoveryItem_NullAndPopulated_FieldsUnchanged, TestSize.Level1)
 {
     Print_DiscoveryItem discoveryItem = {0};
     LogDiscoveryItem(nullptr);
@@ -209,7 +209,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0005, TestSize.Level1)
     EXPECT_EQ(discoveryItem.printerUuid, "printerUuid");
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0006, TestSize.Level1)
+HWTEST_F(VendorHelperTest, LogCapability_NullAndPopulated_FieldsUnchanged, TestSize.Level1)
 {
     Print_PrinterCapability capability = {0};
     LogPageCapability(nullptr);
@@ -228,7 +228,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0006, TestSize.Level1)
     EXPECT_EQ(capability.supportedPaperSources, "{\"a\",\"b\",\"c\"}");
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0007, TestSize.Level1)
+HWTEST_F(VendorHelperTest, LogDefaultValue_NullAndPopulated_FieldsPreserved, TestSize.Level1)
 {
     LogDefaultValue(nullptr);
     Print_DefaultValue defaultValue;
@@ -240,7 +240,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0007, TestSize.Level1)
     EXPECT_EQ(defaultValue.otherDefaultValues, "default");
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0008, TestSize.Level1)
+HWTEST_F(VendorHelperTest, LogProperties_NullAndEmpty_ListUnchanged, TestSize.Level1)
 {
     Print_PropertyList propertyList = {0};
     LogProperties(nullptr);
@@ -248,7 +248,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0008, TestSize.Level1)
     EXPECT_EQ(propertyList.list, nullptr);
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0009, TestSize.Level1)
+HWTEST_F(VendorHelperTest, ConvertVendorCapToPrinterInfo_NullAndValidArgs_ResultCorrect, TestSize.Level1)
 {
     auto printerInfo = ConvertVendorCapabilityToPrinterInfo(nullptr, nullptr, nullptr);
     EXPECT_EQ(printerInfo, nullptr);
@@ -264,7 +264,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0009, TestSize.Level1)
     EXPECT_NE(printerInfo, nullptr);
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0010, TestSize.Level1)
+HWTEST_F(VendorHelperTest, ConvertStringVectorToStringList_EmptyAndPopulated_Expected, TestSize.Level1)
 {
     std::vector<std::string> stringVector;
     Print_StringList list = {0};
@@ -275,7 +275,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0010, TestSize.Level1)
     ReleaseStringList(list);
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0011, TestSize.Level1)
+HWTEST_F(VendorHelperTest, UpdateCapabilityFunctions_NullParams_ReturnFalse, TestSize.Level1)
 {
     PrinterCapability printerCap;
     Print_PrinterCapability capability = {0};
@@ -290,7 +290,7 @@ HWTEST_F(VendorHelperTest, VendorHelperTest_0011, TestSize.Level1)
     EXPECT_FALSE(UpdateMarginCapability(printerCap, nullptr));
 }
 
-HWTEST_F(VendorHelperTest, VendorHelperTest_0012, TestSize.Level1)
+HWTEST_F(VendorHelperTest, UpdatePrinterInfoWithDiscovery_VariousStates_CorrectResult, TestSize.Level1)
 {
     PrinterInfo printerInfo;
     EXPECT_FALSE(UpdatePrinterInfoWithDiscovery(printerInfo, nullptr));
