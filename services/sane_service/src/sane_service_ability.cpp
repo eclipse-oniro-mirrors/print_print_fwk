@@ -440,6 +440,7 @@ SaneStatus SaneServerManager::GetControlOption(
 SaneStatus SaneServerManager::SetControlOption(
     SANE_Handle &handle, const SaneControlParam &controlParam, SaneOutParam &outParam)
 {
+    SCAN_HILOGI("SaneServerManager::SetControlOption start");
     if (handle == nullptr) {
         SCAN_HILOGE("handle is a nullptr");
         return SANE_STATUS_INVAL;

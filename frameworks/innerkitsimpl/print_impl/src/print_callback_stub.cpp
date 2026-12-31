@@ -77,6 +77,7 @@ bool PrintCallbackStub::HandlePrinterEvent(MessageParcel &data, MessageParcel &r
 
 bool PrintCallbackStub::HandlePrintJobEvent(MessageParcel &data, MessageParcel &reply)
 {
+    PRINT_HILOGI("PrintCallbackStub HandlePrintJobEvent start");
     uint32_t state = 0;
     CHECK_PARCEL_OP_AND_RETURN_VAL(data.ReadUint32(state), false);
     auto info = PrintJob::Unmarshalling(data);
