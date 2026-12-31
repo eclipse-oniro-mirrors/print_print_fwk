@@ -49,6 +49,7 @@ int32_t ScanCallbackStub::OnRemoteRequest(
 
 bool ScanCallbackStub::HandleDeviceInfoEvent(MessageParcel &data, MessageParcel &reply)
 {
+    SCAN_HILOGI("ScanCallbackStub HandleDeviceInfoEvent start");
     uint32_t state = 0;
     CHECK_PARCEL_OP_AND_RETURN_VAL(data.ReadUint32(state), false);
     auto info = ScanDeviceInfo::Unmarshalling(data);

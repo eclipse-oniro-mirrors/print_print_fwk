@@ -201,6 +201,7 @@ bool ScanServiceStub::OnCancelScan(MessageParcel &data, MessageParcel &reply)
 
 bool ScanServiceStub::OnEventOn(MessageParcel &data, MessageParcel &reply)
 {
+    SCAN_HILOGI("ScanServiceStub::OnEventOn start");
     std::string taskId;
     CHECK_PARCEL_OP_AND_RETURN_VAL(data.ReadString(taskId), false);
     std::string type;

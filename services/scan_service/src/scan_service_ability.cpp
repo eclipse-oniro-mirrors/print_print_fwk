@@ -247,6 +247,7 @@ void ScanServiceAbility::UnloadSystemAbility()
 
 int32_t ScanServiceAbility::InitScan()
 {
+    SCAN_HILOGI("ScanServiceAbility InitScan start");
     if (!CheckPermission(PERMISSION_NAME_PRINT)) {
         SCAN_HILOGE("no permission to access scan service");
         return E_SCAN_NO_PERMISSION;
